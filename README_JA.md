@@ -25,14 +25,14 @@ resoloop は、Codex や Claude Code などの AI エージェントから Reson
 PowerShell で resoloop をインストールします。
 
 ~~~powershell
-dotnet tool install --global ResoLoop --version 0.1.0
+dotnet tool install --global ResoLoop --version 0.2.0
 resoloop --version
 ~~~
 
 すでにインストール済みの場合は、次のコマンドで更新できます。
 
 ~~~powershell
-dotnet tool update --global ResoLoop --version 0.1.0
+dotnet tool update --global ResoLoop --version 0.2.0
 ~~~
 
 ## 使い方
@@ -83,6 +83,16 @@ Resoniteでテレポーターガンを作って。装備できるアイテムで
 PCにBlenderがインストールされていれば自動で検出して利用します。
 
 Blenderを立ち上げておく必要はありません。
+
+## プラグイン
+
+プラグインは、1つの resoloop プロジェクトにコマンド、スキル、UIX レシピ、tools の検査を追加します。
+
+`resoloop plugin install SOURCE` で導入し、`resoloop plugin list` で導入済みのプラグインを確認し、プラグインのコマンドは `resoloop [--project DIR] COMMAND` で実行します。
+
+`resoloop doctor --project DIR` で、指定したプロジェクトの接続設定とプラグインのツールを確認できます。`resoloop help` に `plugin install` がない場合は、ソースからビルドしてください。
+
+詳しくは[プラグインのガイド](https://github.com/orange3134/resoloop/blob/main/docs/PLUGINS.ja.md)と[最小の例](https://github.com/orange3134/resoloop/tree/main/examples/plugins/hello)を参照してください。
 
 ## さらに詳しく
 
