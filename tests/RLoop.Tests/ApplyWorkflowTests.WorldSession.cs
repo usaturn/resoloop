@@ -37,9 +37,10 @@ public sealed partial class ApplyWorkflowTests
         """;
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RelocatableSlotResumesAfterUnconfirmedComponentCreation(bool reopened)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task RelocatableSlotResumesAfterUnconfirmedComponentCreation(bool reopened, bool legacyCheckpoint)
     {
         var document = ReloadDocument("relocatable-resume", RelocatableBindings);
         var client = new FakeResoniteClient(document);
@@ -54,11 +55,18 @@ public sealed partial class ApplyWorkflowTests
         client.FailOnWrite = 1;
         await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(extended, new ApplyOptions(state)));
         client.FailOnWrite = null;
+        if (legacyCheckpoint)
+        {
+            var checkpoint = JsonNode.Parse(File.ReadAllText(state))!.AsObject();
+            checkpoint.Remove("worldSessionId");
+            checkpoint["components"]!["extra"]!.AsObject().Remove("pendingCreate");
+            File.WriteAllText(state, checkpoint.ToJsonString());
+        }
         if (reopened) client.ReloadWorld("reconnected");
         else
         {
             client.SessionId = "reconnected";
-            client.WorldSessionId = null;
+            if (!legacyCheckpoint) client.WorldSessionId = null;
         }
         client.ResetWriteCounts();
 
@@ -69,6 +77,31 @@ public sealed partial class ApplyWorkflowTests
         Assert.Equal(originalSlot.Id, resumed.SlotId);
         Assert.Equal(1, resumed.ComponentsAdded);
         Assert.Equal(1, client.Writes);
+    }
+
+    [Fact]
+    public async Task RelocatableEvidenceSurvivesClearingItsRawIdAndWorldIdentity()
+    {
+        var manifest = JsonNode.Parse(RelocatableBindings)!;
+        manifest["slot"]!.AsObject().Remove("runtimeRelocatable");
+        var document = ReloadDocument("relocatable-cleared-binding", manifest.ToJsonString());
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "relocatable-cleared-binding.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        client.ReloadWorld("reopened");
+        var managedRoot = Assert.Single(client.Root.Children);
+        await client.DeleteSlotAsync(Assert.Single(managedRoot.Children).Id);
+        manifest.AsObject().Remove("children");
+        var trimmed = ReloadDocument("relocatable-cleared-binding-trimmed", manifest.ToJsonString());
+        await service.ApplyAsync(trimmed, new ApplyOptions(state));
+
+        client.WorldSessionId = null;
+        await service.ApplyAsync(trimmed, new ApplyOptions(state));
+        var observedChild = client.AddSlotWithId(managedRoot, "recovered-child", "ChildTool");
+        client.PrependComponent(observedChild, "Test.Target", new Dictionary<string, string> { ["Enabled"] = "true" });
+
+        Assert.Equal(observedChild.Id, await service.ResolveSlotSelectorAsync("$slot:child", state));
     }
 
     [Fact]

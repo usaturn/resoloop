@@ -667,7 +667,8 @@ internal static class ApplyStateStore
     {
         try
         {
-            var state = JsonSerializer.Deserialize<ApplyState>(CheckpointFiles.Read(path), Options)
+            using var checkpoint = JsonDocument.Parse(CheckpointFiles.Read(path));
+            var state = checkpoint.RootElement.Deserialize<ApplyState>(Options)
                         ?? throw new JsonException("State was empty.");
             if (state.SchemaVersion is not (1 or 2))
                 throw new RLoopException("APPLY_STATE_VERSION_UNSUPPORTED", $"State file '{path}' has unsupported schemaVersion {state.SchemaVersion}.", ExitCodes.ValidationFailed);
@@ -676,6 +677,16 @@ internal static class ApplyStateStore
             state.Slots = new Dictionary<string, ApplyStateSlot>(state.Slots, StringComparer.Ordinal);
             state.Components = new Dictionary<string, ApplyStateComponent>(state.Components, StringComparer.Ordinal);
             state.Assets = new Dictionary<string, ApplyStateAsset>(state.Assets ?? [], StringComparer.Ordinal);
+            // Before worldSessionId was written, an empty ID marked a creation that had not been confirmed.
+            // A newer checkpoint can also clear previously observed IDs when changing world sessions.
+            if (!checkpoint.RootElement.EnumerateObject().Any(property =>
+                    property.Name.Equals(nameof(ApplyState.WorldSessionId), StringComparison.OrdinalIgnoreCase)))
+            {
+                foreach (var (key, component) in state.Components.ToArray())
+                    if (component.Id == string.Empty && string.IsNullOrEmpty(component.SupersededId) &&
+                        component.ComponentIndex != -1)
+                        state.Components[key] = component with { PendingCreate = true };
+            }
             state.SchemaVersion = 2;
             return state;
         }

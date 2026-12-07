@@ -369,7 +369,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         new("STABLE_RELOCATABLE_SLOT_NOT_FOUND",
             $"Runtime-relocatable Slot '{key}' could not be uniquely re-resolved from its saved evidence.",
             ExitCodes.NotFound, new Dictionary<string, object?> { ["savedPath"] = path, ["name"] = segments.LastOrDefault() },
-            ["Preserve the state and inspect the Slot and its managed Components before applying again. If the original world session is still running, restore discovery to verify its saved IDs."]);
+            ["Preserve the state and inspect the Slot and its managed Components before applying again. If the checkpoint records the still-running world session, restore discovery to verify the saved IDs."]);
 
     private static ApplyStateComponent[] RelocatableSlotEvidence(ApplyState state, string slotKey) =>
         state.Components.Values.Where(component => component.SlotKey == slotKey && !component.PendingCreate).ToArray();
