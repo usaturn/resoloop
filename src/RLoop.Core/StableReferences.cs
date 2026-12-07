@@ -13,6 +13,7 @@ public sealed record StableComponentReference(string Key, string Id, string Slot
     IReadOnlyDictionary<string, string>? ReferenceSelectors = null, string? SupersededId = null)
 {
     public string? WorldSessionId { get; init; }
+    public bool PendingCreate { get; init; }
 }
 public sealed record ResolvedWorldReference(string Selector, string Id, string Kind, string? Type, string? Path = null);
 public sealed record StableSelector(string Original, string Kind, string Key, string? MemberName = null);
@@ -112,10 +113,18 @@ public static class StableReferenceResolver
                 memberNames, identityValues, referenceSelectors,
                 component.TryGetProperty("supersededId", out var supersededId) ? supersededId.GetString() : null)
             {
-                WorldSessionId = ReadWorldSessionId(root)
+                WorldSessionId = ReadWorldSessionId(root),
+                PendingCreate = IsUnconfirmedCreation(root, component)
             };
         }, reference);
     }
+
+    // Same rule as ApplyStateStore.Load: before worldSessionId existed, an empty ID without supersededId was a reservation.
+    private static bool IsUnconfirmedCreation(JsonElement root, JsonElement component) =>
+        component.TryGetProperty("pendingCreate", out var pending) && pending.ValueKind == JsonValueKind.True ||
+        !root.EnumerateObject().Any(property => property.Name.Equals("worldSessionId", StringComparison.OrdinalIgnoreCase)) &&
+        component.GetProperty("id").GetString() is "" &&
+        !(component.TryGetProperty("supersededId", out var superseded) && !string.IsNullOrEmpty(superseded.GetString()));
 
     private static string? ReadWorldSessionId(JsonElement root) =>
         root.TryGetProperty("worldSessionId", out var identity) ? identity.GetString() : null;

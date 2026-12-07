@@ -258,7 +258,8 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         var stableComponent = StableReferenceResolver.ResolveComponent(stateFile, componentSelector);
         var currentWorldSessionId = await lookup.GetWorldSessionIdAsync(stableComponent.WorldSessionId);
         var sameSession = CompareWorldSessions(stableComponent.WorldSessionId, currentWorldSessionId) == WorldSessionRelationship.Same;
-        var requiresVerifiedId = !string.IsNullOrEmpty(stableComponent.SupersededId) || stableComponent.ComponentIndex == -1;
+        var requiresVerifiedId = !string.IsNullOrEmpty(stableComponent.SupersededId) || stableComponent.ComponentIndex == -1 ||
+            stableComponent.PendingCreate;
         RLoopException UnverifiedSavedComponent(string reason) => new("STABLE_COMPONENT_AMBIGUOUS",
             $"Stable component '{stableComponent.Key}' is in an interrupted recreate or has an unverified index, and its saved ID cannot be confirmed in the current session. No mutations were performed.",
             ExitCodes.ValidationFailed, new Dictionary<string, object?>
@@ -373,6 +374,13 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
 
     private static ApplyStateComponent[] RelocatableSlotEvidence(ApplyState state, string slotKey) =>
         state.Components.Values.Where(component => component.SlotKey == slotKey && !component.PendingCreate).ToArray();
+
+    private static bool HasSlotNamed(SlotInfo world, string name)
+    {
+        var found = false;
+        Visit(world, "Root", slot => found |= slot.Id != "Root" && !slot.IsReferenceOnly && slot.Name.Equals(name, StringComparison.Ordinal));
+        return found;
+    }
 
     private static SlotInfo? FindRelocatableSlot(SlotInfo world, string key, string path, IReadOnlyList<string> segments,
         IReadOnlyList<ApplyStateComponent> evidence)
@@ -1096,6 +1104,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         var parentSegments = await ObserveAbsoluteSegmentsAsync(parent, cancellationToken);
         var snapshots = new List<SlotSnapshot> { new(parent, parentPath, parentSegments) };
         var relocatedSlots = new Dictionary<string, SlotInfo>(StringComparer.Ordinal);
+        var relocatableNamesElsewhere = new HashSet<string>(StringComparer.Ordinal);
         if (!sameSession)
         {
             SlotInfo? world = null;
@@ -1103,8 +1112,14 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
                          .OrderBy(pair => SavedSegments(pair.Value).Count))
             {
                 var evidence = RelocatableSlotEvidence(state, key);
-                if (evidence.Length == 0) continue;
                 world ??= await client.GetSlotAsync("Root", 64, true, cancellationToken);
+                if (evidence.Length == 0)
+                {
+                    // Without evidence the saved path is the only match; a same-name Slot elsewhere may be the moved item.
+                    if (HasSlotNamed(world, SavedSegments(saved).LastOrDefault() ?? string.Empty))
+                        relocatableNamesElsewhere.Add(key);
+                    continue;
+                }
                 var resolved = FindRelocatableSlot(world, key, saved.Path, SavedSegments(saved), evidence);
                 if (resolved is null) continue;
                 relocatedSlots.Add(key, resolved);
@@ -1139,7 +1154,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         }
         var prepared = new PreparedApply(document, options, state, statePath, session, parentId, relationship, worldSessionId,
             snapshots, migrations.Slots, migrations.Components, parentSegments)
-            { SavedSlotIds = savedSlotIds, RelocatedSlots = relocatedSlots };
+            { SavedSlotIds = savedSlotIds, RelocatedSlots = relocatedSlots, UnverifiedRelocatableNamesElsewhere = relocatableNamesElsewhere };
         var rootSpec = new ApplyNodeSpec(document.Slot, document.Components, document.Children);
         BuildNode(prepared, rootSpec, null, parent, parentPath, true);
         await PrepareRelocationTransformsAsync(prepared, parentPath, cancellationToken);
@@ -1180,7 +1195,8 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         var existing = newManagedSlot ? null : MatchSlot(parentSnapshot, spec.Slot.Name, stateSlot, prepared.SameSession, path);
         existing ??= FindManagedSlot(prepared, stableKey, stateSlot);
         if (!prepared.SameSession && stateSlot is { RuntimeRelocatable: true } && existing is null &&
-            RelocatableSlotEvidence(prepared.State, stableKey).Length > 0)
+            (RelocatableSlotEvidence(prepared.State, stableKey).Length > 0 ||
+             prepared.UnverifiedRelocatableNamesElsewhere.Contains(stableKey)))
             throw RelocatableSlotNotFound(stableKey, stateSlot.Path, SavedSegments(stateSlot));
         if (isRoot && existing is not null && stateSlot is null && !prepared.Options.Adopt)
             throw new RLoopException("APPLY_OWNERSHIP_UNVERIFIED",
@@ -2897,6 +2913,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         public HashSet<string> ConfirmedSlotKeys { get; } = new(StringComparer.Ordinal);
         public HashSet<string> ConfirmedComponentKeys { get; } = new(StringComparer.Ordinal);
         public IReadOnlyDictionary<string, SlotInfo> RelocatedSlots { get; init; } = new Dictionary<string, SlotInfo>();
+        public IReadOnlySet<string> UnverifiedRelocatableNamesElsewhere { get; init; } = new HashSet<string>();
         public IReadOnlyDictionary<string, string> SavedSlotIds { get; init; } = new Dictionary<string, string>();
         public IReadOnlyList<string> ParentSegments { get; } = parentSegments;
         public IReadOnlyDictionary<string, IReadOnlyList<string>> SnapshotSegments { get; } = BuildSegments(snapshots);

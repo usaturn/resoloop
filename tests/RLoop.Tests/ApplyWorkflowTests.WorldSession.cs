@@ -474,4 +474,75 @@ public sealed partial class ApplyWorkflowTests
         Assert.Equal(1, resumed.ComponentsAdded);
         Assert.Single(Assert.Single(client.Root.Children).Components, component => component.Type == "Test.Source");
     }
+
+    private static int CountSlotsNamed(FakeResoniteClient.FakeSlot slot, string name) =>
+        (slot.Name == name ? 1 : 0) + slot.Children.Sum(child => CountSlotsNamed(child, name));
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    public async Task RelocatableRootWithoutEvidenceIsNotRecreatedWhileMoved(bool lostTagResponse, bool moved)
+    {
+        var document = ReloadDocument("root-without-evidence", WithoutChildren(RelocatableChildWorld));
+        var client = new FakeResoniteClient(document);
+        if (lostTagResponse) client.LoseResponseOnWrite = 2; else client.LoseNextSlotCreateResponse = true;
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "root-without-evidence.state.json");
+        await Assert.ThrowsAnyAsync<Exception>(() => service.ApplyAsync(document, new ApplyOptions(state)));
+        client.LoseResponseOnWrite = null;
+        var item = Assert.Single(client.Root.Children);
+        if (moved)
+        {
+            var holder = await client.CreateSlotAsync(new SlotCreateRequest(client.Root.Id, "Holder"));
+            await client.UpdateSlotAsync(new SlotUpdateRequest(item.Id, ParentId: holder));
+        }
+        client.WorldSessionId = null;
+        client.SessionId = "reconnected";
+        client.ResetWriteCounts();
+
+        if (moved)
+        {
+            await Assert.ThrowsAsync<RLoopException>(() => service.ApplyAsync(document, new ApplyOptions(state)));
+            Assert.Equal(0, client.Writes);
+        }
+        else
+            await service.ApplyAsync(document, new ApplyOptions(state));
+
+        Assert.Equal(1, CountSlotsNamed(client.Root, "ManagedTool"));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StableSelectorDoesNotResolveUnconfirmedComponentCreation(bool legacyCheckpoint)
+    {
+        var document = Document("pending-selector", """[{"key":"anchor","type":"Test.Target","fields":{"Enabled":true}}]""");
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "pending-selector.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        if (legacyCheckpoint)
+        {
+            var checkpoint = JsonNode.Parse(File.ReadAllText(state))!.AsObject();
+            checkpoint.Remove("worldSessionId");
+            checkpoint["components"]!.AsObject()["extra"] = JsonNode.Parse("""{"id":"","slotKey":"root","type":"Test.Source","typeOrdinal":0,"componentIndex":-1}""");
+            File.WriteAllText(state, checkpoint.ToJsonString());
+            await service.ApplyAsync(document, new ApplyOptions(state));
+        }
+        else
+        {
+            var extended = Document("pending-selector", """[{"key":"anchor","type":"Test.Target","fields":{"Enabled":true}},{"key":"extra","type":"Test.Source"}]""");
+            client.ResetWriteCounts();
+            client.FailOnWrite = 1;
+            await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(extended, new ApplyOptions(state)));
+            client.FailOnWrite = null;
+        }
+        client.PrependComponent(Assert.Single(client.Root.Children), "Test.Source", new Dictionary<string, string>());
+
+        var error = await Assert.ThrowsAsync<RLoopException>(() => service.ResolveComponentSelectorAsync("$component:extra", state));
+
+        Assert.Equal("STABLE_COMPONENT_AMBIGUOUS", error.Code);
+    }
 }
