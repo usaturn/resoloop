@@ -3,11 +3,17 @@ using System.Text.Json;
 namespace RLoop.Core;
 
 public sealed record StableSlotReference(string Key, string Id, string Path, string? SessionId, string OwnershipKey,
-    bool RuntimeRelocatable = false, IReadOnlyList<string>? PathSegments = null);
+    bool RuntimeRelocatable = false, IReadOnlyList<string>? PathSegments = null)
+{
+    public string? WorldSessionId { get; init; }
+}
 public sealed record StableComponentReference(string Key, string Id, string SlotKey, string Type, int TypeOrdinal,
     string? SessionId, string OwnershipKey, int? ComponentIndex = null,
     IReadOnlyList<string>? MemberNames = null, IReadOnlyDictionary<string, string>? IdentityValues = null,
-    IReadOnlyDictionary<string, string>? ReferenceSelectors = null, string? SupersededId = null);
+    IReadOnlyDictionary<string, string>? ReferenceSelectors = null, string? SupersededId = null)
+{
+    public string? WorldSessionId { get; init; }
+}
 public sealed record ResolvedWorldReference(string Selector, string Id, string Kind, string? Type, string? Path = null);
 public sealed record StableSelector(string Original, string Kind, string Key, string? MemberName = null);
 
@@ -65,7 +71,10 @@ public static class StableReferenceResolver
                 root.GetProperty("ownershipKey").GetString() ?? string.Empty,
                 slot.TryGetProperty("runtimeRelocatable", out var relocatable) && relocatable.ValueKind == JsonValueKind.True,
                 slot.TryGetProperty("pathSegments", out var segments) && segments.ValueKind == JsonValueKind.Array
-                    ? segments.EnumerateArray().Select(segment => segment.GetString() ?? string.Empty).ToArray() : null);
+                    ? segments.EnumerateArray().Select(segment => segment.GetString() ?? string.Empty).ToArray() : null)
+            {
+                WorldSessionId = ReadWorldSessionId(root)
+            };
         }
         catch (FileNotFoundException ex) { throw new RLoopException("APPLY_STATE_NOT_FOUND", $"World state file '{path}' does not exist.", ExitCodes.NotFound, innerException: ex); }
         catch (RLoopException) { throw; }
@@ -101,9 +110,15 @@ public static class StableReferenceResolver
                 root.GetProperty("ownershipKey").GetString() ?? string.Empty,
                 component.TryGetProperty("componentIndex", out var index) && index.ValueKind == JsonValueKind.Number ? index.GetInt32() : null,
                 memberNames, identityValues, referenceSelectors,
-                component.TryGetProperty("supersededId", out var supersededId) ? supersededId.GetString() : null);
+                component.TryGetProperty("supersededId", out var supersededId) ? supersededId.GetString() : null)
+            {
+                WorldSessionId = ReadWorldSessionId(root)
+            };
         }, reference);
     }
+
+    private static string? ReadWorldSessionId(JsonElement root) =>
+        root.TryGetProperty("worldSessionId", out var identity) ? identity.GetString() : null;
 
     private static T ReadState<T>(string stateFile, Func<JsonElement, string, T> read, string reference)
     {

@@ -1,0 +1,295 @@
+using System.Text.Json.Nodes;
+using RLoop.Core;
+
+namespace RLoop.Tests;
+
+public sealed partial class ApplyWorkflowTests
+{
+    [Fact]
+    public async Task ReloadWithSameConnectionAndSlotIdsResolvesNewComponentWithoutWrites()
+    {
+        var document = Document("collision", """[{"key":"target","type":"Test.Target","fields":{"Enabled":true}}]""");
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "collision.state.json");
+        var initial = await service.ApplyAsync(document, new ApplyOptions(state));
+        var oldComponent = StateId(state, "target");
+        client.ReloadWorld(client.SessionId, initial.SlotId);
+        client.ResetWriteCounts();
+        var currentComponent = Assert.Single(Assert.Single(client.Root.Children).Components).Id;
+        Assert.NotEqual(oldComponent, currentComponent);
+
+        var result = await service.ApplyAsync(document, new ApplyOptions(state));
+        var resolved = await service.ResolveComponentSelectorAsync("$component:target", state);
+
+        Assert.Equal(currentComponent, resolved);
+        Assert.Equal(initial.SlotId, result.SlotId);
+        Assert.Equal(0, result.ComponentsAdded);
+        Assert.Equal(0, client.Writes);
+    }
+
+    private const string RelocatableBindings = """
+        {"schemaVersion":"1","ownership":{"key":"relocatable-collision"},
+         "slot":{"key":"root","name":"ManagedTool","parent":"Root","runtimeRelocatable":true},
+         "components":[{"key":"anchor","type":"Test.Target","fields":{"Enabled":true},"identityFields":["Enabled"]}],
+         "children":[{"slot":{"key":"child","name":"ChildTool","runtimeRelocatable":true},
+          "components":[{"key":"child-anchor","type":"Test.Target","fields":{"Enabled":true},"identityFields":["Enabled"]}]}]}
+        """;
+
+    [Fact]
+    public async Task ReloadedRelocatableBindingsDoNotTargetReusedIds()
+    {
+        var document = ReloadDocument("relocatable-collision", RelocatableBindings);
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "relocatable-collision.state.json");
+        var initial = await service.ApplyAsync(document, new ApplyOptions(state));
+        var originalCheckpoint = File.ReadAllText(state);
+        var oldChildId = Assert.Single(Assert.Single(client.Root.Children).Children).Id;
+        var oldComponentId = StateId(state, "anchor");
+        client.ReloadWorld(client.SessionId);
+        var liveRoot = Assert.Single(client.Root.Children);
+        var liveChild = Assert.Single(liveRoot.Children);
+        var liveComponent = Assert.Single(liveRoot.Components);
+        var unrelatedRoot = client.AddSlotWithId(client.Root, initial.SlotId, "ManagedTool");
+        var unrelatedChild = client.AddSlotWithId(liveRoot, oldChildId, "ChildTool");
+        client.PrependComponent(unrelatedRoot, "Test.Target", new Dictionary<string, string> { ["Enabled"] = "false" }, oldComponentId);
+        client.ResetWriteCounts();
+
+        Assert.Equal(liveRoot.Id, await service.ResolveSlotSelectorAsync("$slot:root", state));
+        Assert.Equal(liveComponent.Id, await service.ResolveComponentSelectorAsync("$component:anchor", state));
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        Assert.Equal(0, client.Writes);
+
+        var trimmedManifest = JsonNode.Parse(RelocatableBindings)!.AsObject();
+        trimmedManifest.Remove("children");
+        var trimmed = ReloadDocument("relocatable-collision-trimmed", trimmedManifest.ToJsonString());
+        File.WriteAllText(state, originalCheckpoint);
+        var pruned = await service.ApplyAsync(trimmed, new ApplyOptions(state, Prune: true, ConfirmDeletes: true));
+
+        Assert.Equal(1, pruned.SlotsDeleted);
+        Assert.DoesNotContain(liveChild, liveRoot.Children);
+        Assert.Contains(unrelatedChild, liveRoot.Children);
+        Assert.Contains(unrelatedRoot, client.Root.Children);
+    }
+
+    [Fact]
+    public async Task ReloadedRelocatableSlotWithoutEvidenceStopsBeforeCreatingAnother()
+    {
+        var document = ReloadDocument("missing-relocatable", RelocatableBindings);
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "missing-relocatable.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        client.ReloadWorld("different-connection");
+        var child = Assert.Single(Assert.Single(client.Root.Children).Children);
+        await client.DeleteSlotAsync(child.Id);
+        client.ResetWriteCounts();
+        var checkpoint = File.ReadAllText(state);
+
+        await Assert.ThrowsAsync<RLoopException>(() => service.ApplyAsync(document, new ApplyOptions(state)));
+
+        Assert.Equal(0, client.Writes);
+        Assert.Equal(checkpoint, File.ReadAllText(state));
+    }
+
+    [Fact]
+    public async Task ReloadedRelocatablePruneRequiresDistinctComponentEvidence()
+    {
+        var manifest = JsonNode.Parse(RelocatableBindings)!;
+        manifest["children"]![0]!["components"] = JsonNode.Parse("""
+            [{"key":"first","type":"Test.Target"},{"key":"second","type":"Test.Target"}]
+            """);
+        var document = ReloadDocument("relocatable-two-components", manifest.ToJsonString());
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "relocatable-two-components.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        var savedChildId = Assert.Single(Assert.Single(client.Root.Children).Children).Id;
+        client.ReloadWorld(client.SessionId);
+        var root = Assert.Single(client.Root.Children);
+        await client.DeleteSlotAsync(Assert.Single(root.Children).Id);
+        var unrelated = client.AddSlotWithId(root, savedChildId, "ChildTool");
+        client.PrependComponent(unrelated, "Test.Target", new Dictionary<string, string>());
+        manifest.AsObject().Remove("children");
+        var trimmed = ReloadDocument("relocatable-two-components-trimmed", manifest.ToJsonString());
+        client.ResetWriteCounts();
+
+        var result = await service.ApplyAsync(trimmed, new ApplyOptions(state, Prune: true, ConfirmDeletes: true));
+
+        Assert.Equal(0, result.SlotsDeleted);
+        Assert.Same(unrelated, Assert.Single(root.Children));
+        Assert.Equal(0, client.Writes);
+    }
+
+    [Fact]
+    public async Task WorldSessionPruneKeepsUnresolvedBindingsOutOfInterruptedIndexRecovery()
+    {
+        var document = Document("prune-unresolved", """
+            [{"key":"removed","type":"Test.Target","fields":{"Enabled":true}},
+             {"key":"unresolved","type":"Test.Source"}]
+            """);
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "prune-unresolved.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        client.ReloadWorld("reopened");
+        var root = Assert.Single(client.Root.Children);
+        var unresolved = root.Components.Single(component => component.Type == "Test.Source");
+        await client.RemoveComponentAsync(unresolved.Id);
+        var trimmed = Document("prune-unresolved", "[]");
+        var result = await service.ApplyAsync(trimmed, new ApplyOptions(state, Prune: true, ConfirmDeletes: true));
+        Assert.Equal(1, result.ComponentsDeleted);
+        client.ResetWriteCounts();
+
+        await service.ApplyAsync(trimmed, new ApplyOptions(state));
+
+        Assert.Equal(0, client.Writes);
+        Assert.Empty(root.Components);
+    }
+
+    [Fact]
+    public async Task WorldSessionCheckpointDoesNotPromoteUnresolvedIds()
+    {
+        var (_, client, service, state) = await ApplySavedAssetWorldAsync("checkpoint-world-change");
+        var oldComponent = StateId(state, "mesh-b");
+        client.ReloadWorld("reopened");
+        var savedRoot = Assert.Single(client.Root.Children);
+        var removed = savedRoot.Children.Single(slot => slot.Name == "CrateB");
+        await client.DeleteSlotAsync(removed.Id);
+        client.PrependComponent(client.Root, "Test.AssetHolder", new Dictionary<string, string>(), oldComponent);
+        var trimmed = ReloadDocument("checkpoint-world-trimmed", """
+            {"schemaVersion":"1","ownership":{"key":"saved-assets"},"slot":{"key":"root","name":"SavedAssets","parent":"Root"},
+             "assets":{"mesh":{"kind":"mesh","source":"crate.bin"}},"children":[
+             {"slot":{"key":"crate-a","name":"CrateA"},"components":[{"key":"mesh-a","type":"Test.AssetHolder","fields":{"URL":"$asset:mesh"}}]}]}
+            """);
+        using var cancellation = new CancellationTokenSource();
+        var error = await Assert.ThrowsAsync<RLoopException>(() => service.ApplyAsync(trimmed,
+            new ApplyOptions(state, Progress: progress => { if (progress.Stage == "assets") cancellation.Cancel(); }),
+            cancellation.Token));
+
+        Assert.Equal("APPLY_CANCELLED", error.Code);
+        var saved = JsonNode.Parse(File.ReadAllText(state))!;
+        Assert.Equal(client.WorldSessionId, saved["worldSessionId"]?.GetValue<string>());
+        Assert.NotEqual(oldComponent, StateId(state, "mesh-b"));
+        await Assert.ThrowsAsync<RLoopException>(() => service.ResolveComponentSelectorAsync("$component:mesh-b", state));
+    }
+
+    [Fact]
+    public async Task UnknownWorldSessionDoesNotUseReplacementProviderAsTopologyEvidence()
+    {
+        var manifest = JsonNode.Parse("""
+            {"schemaVersion":"1","ownership":{"key":"unknown-topology"},"slot":{"key":"root","name":"Owned"},
+             "children":[
+               {"slot":{"key":"provider-slot","name":"Provider"},"components":[{"key":"provider","type":"Test.Target"}]},
+               {"slot":{"key":"consumer-slot","name":"Consumer"},"components":[
+                 {"key":"consumer","type":"Test.Source","fields":{"Target":"$ref:provider"}}]}]}
+            """)!;
+        var full = ReloadDocument("unknown-topology", manifest.ToJsonString());
+        var client = new FakeResoniteClient(full);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "unknown-topology.state.json");
+        await service.ApplyAsync(full, new ApplyOptions(state));
+        var root = Assert.Single(client.Root.Children);
+        var provider = root.Children.Single(slot => slot.Name == "Provider");
+        client.ReloadWorld(client.SessionId, provider.Id);
+        client.WorldSessionId = null;
+        root = Assert.Single(client.Root.Children);
+        provider = root.Children.Single(slot => slot.Name == "Provider");
+        await client.RemoveComponentAsync(Assert.Single(provider.Components).Id);
+        var unrelatedProvider = client.PrependComponent(provider, "Test.Target", new Dictionary<string, string>());
+        var consumerSlot = root.Children.Single(slot => slot.Name == "Consumer");
+        client.PrependComponent(consumerSlot, "Test.Source",
+            new Dictionary<string, string> { ["Target"] = unrelatedProvider.Id });
+        manifest["children"]!.AsArray().RemoveAt(0);
+        manifest["children"]![0]!["components"]![0]!["fields"]!["Target"] = "$slot:root";
+        var trimmed = ReloadDocument("unknown-topology-trimmed", manifest.ToJsonString());
+        client.ResetWriteCounts();
+        var checkpoint = File.ReadAllText(state);
+
+        var error = await Assert.ThrowsAsync<RLoopException>(() => service.ApplyAsync(trimmed, new ApplyOptions(state)));
+
+        Assert.Equal("STABLE_COMPONENT_AMBIGUOUS", error.Code);
+        Assert.Equal(0, client.Writes);
+        Assert.Equal(checkpoint, File.ReadAllText(state));
+    }
+
+    [Fact]
+    public async Task WorldSessionRebindsReferenceChainWithUnresolvedIdsOnTheSameSlot()
+    {
+        var document = Document("unresolved-chain", """
+            [{"key":"anchor","type":"Test.Target"},
+             {"key":"relay","type":"Test.Source","fields":{"Target":"$ref:anchor"}},
+             {"key":"consumer","type":"Test.Source","fields":{"Target":"$ref:relay"}}]
+            """);
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "unresolved-chain.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        var relay = StateId(state, "relay");
+        var consumer = StateId(state, "consumer");
+        var saved = JsonNode.Parse(File.ReadAllText(state))!;
+        foreach (var key in new[] { "relay", "consumer" })
+        {
+            saved["components"]![key]!["id"] = "";
+            saved["components"]![key]!["componentIndex"] = null;
+        }
+        File.WriteAllText(state, saved.ToJsonString());
+        client.WorldSessionId = "reopened";
+        client.PrependComponent(Assert.Single(client.Root.Children), "Test.Source",
+            new Dictionary<string, string> { ["Target"] = "Root" });
+        client.ResetWriteCounts();
+
+        await service.ApplyAsync(document, new ApplyOptions(state));
+
+        Assert.Equal(relay, StateId(state, "relay"));
+        Assert.Equal(consumer, StateId(state, "consumer"));
+        Assert.Equal(0, client.Writes);
+    }
+
+    [Fact]
+    public async Task UnavailableWorldSessionClearsOldIdentityWhileKeepingBindings()
+    {
+        var document = Document("unavailable", """[{"key":"target","type":"Test.Target","fields":{"Enabled":true}}]""");
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "unavailable.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        var saved = JsonNode.Parse(File.ReadAllText(state))!;
+        saved["worldSessionId"] = client.WorldSessionId;
+        File.WriteAllText(state, saved.ToJsonString());
+        var component = StateId(state, "target");
+        client.WorldSessionLookup = _ => throw new RLoopException("RESONITE_DISCOVERY_UNAVAILABLE", "UDP failed", ExitCodes.OperationFailed);
+        var previousReads = client.WorldSessionReads;
+        client.ResetWriteCounts();
+
+        await service.ApplyAsync(document, new ApplyOptions(state));
+
+        Assert.Equal(previousReads + 1, client.WorldSessionReads);
+        Assert.Null(JsonNode.Parse(File.ReadAllText(state))!["worldSessionId"]);
+        Assert.Equal(component, StateId(state, "target"));
+        Assert.Equal(0, client.Writes);
+    }
+
+    [Fact]
+    public async Task WorldSessionCancellationStopsApplyBeforeWriting()
+    {
+        var document = Document("cancel-world-session", "[]");
+        using var cancellation = new CancellationTokenSource();
+        var client = new FakeResoniteClient(document)
+        {
+            WorldSessionLookup = _ =>
+            {
+                cancellation.Cancel();
+                return Task.FromResult<string?>(null);
+            }
+        };
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "cancel-world-session.state.json");
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => service.ApplyAsync(document, new ApplyOptions(state), cancellation.Token));
+
+        Assert.False(File.Exists(state));
+        Assert.Equal(0, client.Writes);
+    }
+}
