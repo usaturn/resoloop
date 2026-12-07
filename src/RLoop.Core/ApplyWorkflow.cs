@@ -683,9 +683,10 @@ internal static class ApplyStateStore
                     property.Name.Equals(nameof(ApplyState.WorldSessionId), StringComparison.OrdinalIgnoreCase)))
             {
                 foreach (var (key, component) in state.Components.ToArray())
-                    if (component.Id == string.Empty && string.IsNullOrEmpty(component.SupersededId) &&
-                        component.ComponentIndex != -1)
-                        state.Components[key] = component with { PendingCreate = true };
+                    // Older versions also marked these reservations with an unverified index (-1) after a prune.
+                    if (component.Id == string.Empty && string.IsNullOrEmpty(component.SupersededId))
+                        state.Components[key] = component with
+                            { PendingCreate = true, ComponentIndex = component.ComponentIndex == -1 ? null : component.ComponentIndex };
             }
             state.SchemaVersion = 2;
             return state;

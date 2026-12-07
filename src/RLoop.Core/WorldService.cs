@@ -1179,7 +1179,8 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         var newManagedSlot = stateSlot is null && parentRuntime is not null && prepared.State.Slots.ContainsKey(parentRuntime.StableKey);
         var existing = newManagedSlot ? null : MatchSlot(parentSnapshot, spec.Slot.Name, stateSlot, prepared.SameSession, path);
         existing ??= FindManagedSlot(prepared, stableKey, stateSlot);
-        if (!prepared.SameSession && stateSlot is { RuntimeRelocatable: true } && existing is null)
+        if (!prepared.SameSession && stateSlot is { RuntimeRelocatable: true } && existing is null &&
+            RelocatableSlotEvidence(prepared.State, stableKey).Length > 0)
             throw RelocatableSlotNotFound(stableKey, stateSlot.Path, SavedSegments(stateSlot));
         if (isRoot && existing is not null && stateSlot is null && !prepared.Options.Adopt)
             throw new RLoopException("APPLY_OWNERSHIP_UNVERIFIED",
@@ -1598,9 +1599,13 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
             }
             return false;
         }
-        SlotInfo? ResolveOwned(string key, ApplyStateSlot state) =>
-            prepared.SameSession && !string.IsNullOrEmpty(state.Id) && !prepared.RelocatedSlots.ContainsKey(key)
-                ? snapshots.GetValueOrDefault(state.Id) : FindManagedSlot(prepared, key, state);
+        SlotInfo? ResolveOwned(string key, ApplyStateSlot state)
+        {
+            if (prepared.RelocatedSlots.TryGetValue(key, out var relocated)) return relocated;
+            if (prepared.SameSession && !string.IsNullOrEmpty(state.Id)) return snapshots.GetValueOrDefault(state.Id);
+            // A relocatable Slot is not owned by its saved path: delete it only after its ID or evidence confirms it.
+            return state.RuntimeRelocatable ? null : FindManagedSlot(prepared, key, state);
+        }
 
         var staleSlots = new List<(string Key, ApplyStateSlot State, SlotInfo Slot, string Path)>();
         foreach (var stateSlot in prepared.State.Slots.Where(x => !liveSlotKeys.Contains(x.Key)).ToArray())
@@ -1622,7 +1627,9 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         foreach (var stateComponent in prepared.State.Components.Where(x => !liveComponentKeys.Contains(x.Key) &&
                      !coveredSlotKeys.Contains(x.Value.SlotKey)).ToArray())
         {
-            if (!prepared.State.Slots.TryGetValue(stateComponent.Value.SlotKey, out var stateSlot)) continue;
+            // An unconfirmed creation has no Component of its own to delete; matching would pick an unrelated one.
+            if (stateComponent.Value.PendingCreate ||
+                !prepared.State.Slots.TryGetValue(stateComponent.Value.SlotKey, out var stateSlot)) continue;
             var slot = ResolveOwned(stateComponent.Value.SlotKey, stateSlot);
             if (slot is null || !IsWithin(slot.Id, rootId)) continue;
             var canUseSavedId = prepared.SameSession && !string.IsNullOrWhiteSpace(stateComponent.Value.Id);
@@ -2230,7 +2237,9 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
     {
         if (state is null) return null;
         if (prepared.RelocatedSlots.TryGetValue(key, out var resolved)) return resolved;
-        if (state.RuntimeRelocatable && !prepared.SameSession) return null;
+        // Without confirmed managed Components there is no evidence to search for, so use the saved path like any Slot.
+        if (state.RuntimeRelocatable && !prepared.SameSession && RelocatableSlotEvidence(prepared.State, key).Length > 0)
+            return null;
         if (prepared.SameSession && !string.IsNullOrWhiteSpace(state.Id))
         {
             var byId = prepared.SnapshotSlots.Where(slot => slot.Id == state.Id).ToArray();

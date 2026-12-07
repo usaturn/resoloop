@@ -360,4 +360,118 @@ public sealed partial class ApplyWorkflowTests
         Assert.False(File.Exists(state));
         Assert.Equal(0, client.Writes);
     }
+
+    private const string RelocatableChildWorld = """
+        {"schemaVersion":"1","ownership":{"key":"relocatable-child"},
+         "slot":{"key":"root","name":"ManagedTool","parent":"Root","runtimeRelocatable":true},
+         "components":[{"key":"anchor","type":"Test.Target","fields":{"Enabled":true},"identityFields":["Enabled"]}],
+         "children":[{"slot":{"key":"child","name":"ChildTool","runtimeRelocatable":true},
+          "components":[{"key":"child-anchor","type":"Test.Target","fields":{"Enabled":true},"identityFields":["Enabled"]}]}]}
+        """;
+
+    private static string WithoutChildren(string manifest)
+    {
+        var node = JsonNode.Parse(manifest)!.AsObject();
+        node.Remove("children");
+        return node.ToJsonString();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PruneDoesNotUseUnconfirmedComponentCreationToDeleteAnotherComponent(bool reopened)
+    {
+        var document = Document("pending-prune", """[{"key":"anchor","type":"Test.Target","fields":{"Enabled":true}}]""");
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "pending-prune.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        var extended = Document("pending-prune", """[{"key":"anchor","type":"Test.Target","fields":{"Enabled":true}},{"key":"extra","type":"Test.Source"}]""");
+        client.ResetWriteCounts();
+        client.FailOnWrite = 1;
+        await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(extended, new ApplyOptions(state)));
+        client.FailOnWrite = null;
+        if (reopened) client.ReloadWorld("reopened");
+        var root = Assert.Single(client.Root.Children);
+        var unrelated = client.PrependComponent(root, "Test.Source", new Dictionary<string, string>());
+
+        var result = await service.ApplyAsync(document, new ApplyOptions(state, Prune: true, ConfirmDeletes: true));
+
+        Assert.Equal(0, result.ComponentsDeleted);
+        Assert.Contains(unrelated, root.Components);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UnconfirmedRelocatableSlotBindingIsNotDeletedByItsSavedPath(bool newConnection)
+    {
+        var document = ReloadDocument("unconfirmed-child", RelocatableChildWorld);
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "unconfirmed-child.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        client.ReloadWorld("reopened");
+        var root = Assert.Single(client.Root.Children);
+        await client.DeleteSlotAsync(Assert.Single(root.Children).Id);
+        var trimmed = ReloadDocument("unconfirmed-child-trimmed", WithoutChildren(RelocatableChildWorld));
+        await service.ApplyAsync(trimmed, new ApplyOptions(state));
+        var other = client.AddSlotWithId(root, "other-child", "ChildTool");
+        client.PrependComponent(other, "Test.Target", new Dictionary<string, string> { ["Enabled"] = "false" });
+        if (newConnection) client.SessionId = "another-connection";
+
+        var plan = await service.PlanApplyAsync(trimmed, new ApplyOptions(state));
+        var result = await service.ApplyAsync(trimmed, new ApplyOptions(state, Prune: true, ConfirmDeletes: true));
+
+        Assert.DoesNotContain(plan.Operations, operation => operation is { Action: "delete", Kind: "slot" });
+        Assert.Equal(0, result.SlotsDeleted);
+        Assert.Contains(other, root.Children);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelocatableChildCreationResumesWithoutWorldIdentity(bool lostResponse)
+    {
+        var rootOnly = ReloadDocument("child-without-world", WithoutChildren(RelocatableChildWorld));
+        var client = new FakeResoniteClient(rootOnly) { WorldSessionId = null };
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "child-without-world.state.json");
+        await service.ApplyAsync(rootOnly, new ApplyOptions(state));
+        var full = ReloadDocument("child-without-world-full", RelocatableChildWorld);
+        client.ResetWriteCounts();
+        if (lostResponse) client.LoseResponseOnWrite = 1; else client.FailOnWrite = 1;
+        await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(full, new ApplyOptions(state)));
+        client.LoseResponseOnWrite = null;
+        client.FailOnWrite = null;
+        client.SessionId = "reconnected";
+
+        await service.ApplyAsync(full, new ApplyOptions(state));
+
+        Assert.Single(Assert.Single(client.Root.Children).Children);
+    }
+
+    [Fact]
+    public async Task LegacyComponentCreationWithUnverifiedIndexResumes()
+    {
+        var document = ReloadDocument("legacy-unverified-index", RelocatableBindings);
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "legacy-unverified-index.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+        var checkpoint = JsonNode.Parse(File.ReadAllText(state))!.AsObject();
+        checkpoint.Remove("worldSessionId");
+        checkpoint["components"]!.AsObject()["extra"] = JsonNode.Parse("""{"id":"","slotKey":"root","type":"Test.Source","typeOrdinal":0,"componentIndex":-1}""");
+        File.WriteAllText(state, checkpoint.ToJsonString());
+        var manifest = JsonNode.Parse(RelocatableBindings)!;
+        manifest["components"]!.AsArray().Add(JsonNode.Parse("""{"key":"extra","type":"Test.Source"}"""));
+        var extended = ReloadDocument("legacy-unverified-index-extended", manifest.ToJsonString());
+        client.SessionId = "reconnected";
+        client.ResetWriteCounts();
+
+        var resumed = await service.ApplyAsync(extended, new ApplyOptions(state));
+
+        Assert.Equal(1, resumed.ComponentsAdded);
+        Assert.Single(Assert.Single(client.Root.Children).Components, component => component.Type == "Test.Source");
+    }
 }
