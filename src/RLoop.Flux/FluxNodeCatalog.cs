@@ -63,11 +63,11 @@ public static class FluxNodeCatalog
             }
             catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows())
             {
-                WindowsCatalogReplacement.Replace(documentPath, cachePath);
+                WindowsCatalogFileSystem.Replace(documentPath, cachePath);
             }
             catch (IOException ex) when (OperatingSystem.IsWindows() && (ex.HResult & 0xffff) == 32)
             {
-                WindowsCatalogReplacement.Replace(documentPath, cachePath);
+                WindowsCatalogFileSystem.Replace(documentPath, cachePath);
             }
             return document;
         }

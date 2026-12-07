@@ -187,16 +187,15 @@ public sealed class FluxCatalogCacheTests(CommandProbeFixture probe) : IDisposab
     [InlineData(false)]
     public async Task TracksTheActualDllWhenASymlinkTargetContainsAParentSegment(bool directoryLink)
     {
-        // This fixture relies on POSIX traversal of a symlink before the following "..".
-        if (OperatingSystem.IsWindows()) return;
         var other = Directory.CreateDirectory(Path.Combine(_root, "other")).FullName;
         var target = Directory.CreateDirectory(Path.Combine(other, "managed")).FullName;
         var child = Directory.CreateDirectory(Path.Combine(other, "child")).FullName;
         var lexicalTarget = Directory.CreateDirectory(Path.Combine(_root, "managed")).FullName;
-        Directory.CreateSymbolicLink(Path.Combine(_root, "route"), child);
+        if (!TryCreateLink(Path.Combine(_root, "route"), child, directory: true)) return;
         var dll = Path.Combine(target, "Engine.dll");
+        var decoy = Path.Combine(lexicalTarget, "Engine.dll");
         File.WriteAllText(dll, "actual");
-        File.WriteAllText(Path.Combine(lexicalTarget, "Engine.dll"), "different path");
+        File.WriteAllText(decoy, "different path");
 
         Directory.CreateDirectory(Library);
         var relativeTarget = Path.Combine("route", "..", "managed");
@@ -204,18 +203,24 @@ public sealed class FluxCatalogCacheTests(CommandProbeFixture probe) : IDisposab
         if (directoryLink)
         {
             library = Path.Combine(_root, "latest");
-            Directory.CreateSymbolicLink(library, relativeTarget);
+            if (!TryCreateLink(library, relativeTarget, directory: true)) return;
         }
         else
         {
-            File.CreateSymbolicLink(Path.Combine(library, "Engine.dll"),
-                Path.Combine("..", relativeTarget, "Engine.dll"));
+            if (!TryCreateLink(Path.Combine(library, "Engine.dll"),
+                Path.Combine("..", relativeTarget, "Engine.dll"), directory: false)) return;
         }
 
+        // Ask the OS which DLL this path opens, since link traversal differs across platforms.
+        var observed = File.ReadAllText(Path.Combine(library, "Engine.dll"));
+        Assert.Contains(observed, new[] { "actual", "different path" });
+        var trackedDll = observed == "actual" ? dll : decoy;
+        var untrackedDll = observed == "actual" ? decoy : dll;
         var initial = await Generate(library);
+        File.WriteAllText(untrackedDll, "updated file outside the resolved library");
         Assert.Equal(Node(initial), Node(await Generate(library)));
 
-        File.WriteAllText(dll, "updated with a new length");
+        File.WriteAllText(trackedDll, "updated input with a new length");
         var updated = await Generate(library);
         Assert.NotEqual(Node(initial), Node(updated));
         Assert.NotEqual(initial.CachePath, updated.CachePath);
@@ -229,7 +234,8 @@ public sealed class FluxCatalogCacheTests(CommandProbeFixture probe) : IDisposab
             else File.CreateSymbolicLink(path, target);
             return true;
         }
-        catch (IOException ex) when (OperatingSystem.IsWindows() && (ex.HResult & 0xffff) == 1314)
+        catch (IOException ex) when (OperatingSystem.IsWindows() && (ex.HResult & 0xffff) == 1314 &&
+            !string.Equals(Environment.GetEnvironmentVariable("GITHUB_ACTIONS"), "true", StringComparison.OrdinalIgnoreCase))
         {
             return false;
         }

@@ -10,25 +10,15 @@ internal static class FluxCatalogInputs
     {
         try
         {
-            var directory = OperatingSystem.IsWindows()
-                ? ResolveWindowsDirectory(libraryPath)
-                : ResolveUnixPath(libraryPath);
+            var directory = ResolvePath(libraryPath);
             var files = new List<DllInput>();
             foreach (var file in new DirectoryInfo(directory).EnumerateFiles())
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (!file.Extension.Equals(".dll", StringComparison.OrdinalIgnoreCase)) continue;
-                var observed = file;
-                if (file.Attributes.HasFlag(FileAttributes.ReparsePoint))
-                {
-                    if (!OperatingSystem.IsWindows())
-                        observed = new FileInfo(ResolveUnixPath(file.FullName));
-                    else if (file.ResolveLinkTarget(returnFinalTarget: true) is { } target)
-                    {
-                        var parent = ResolveWindowsDirectory(Path.GetDirectoryName(target.FullName)!);
-                        observed = new FileInfo(Path.Combine(parent, target.Name));
-                    }
-                }
+                var observed = file.Attributes.HasFlag(FileAttributes.ReparsePoint)
+                    ? new FileInfo(ResolvePath(file.FullName))
+                    : file;
                 files.Add(new DllInput(file.Name, observed.FullName, observed.Length, observed.LastWriteTimeUtc));
             }
             if (files.Count == 0) return null;
@@ -44,20 +34,9 @@ internal static class FluxCatalogInputs
         }
     }
 
-    private static string ResolveWindowsDirectory(string path, int linkDepth = 0)
-    {
-        if (linkDepth > 64) throw new IOException("Too many managed DLL directory links.");
-        var directory = Path.GetPathRoot(path)!;
-        foreach (var segment in path[directory.Length..].Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries))
-        {
-            var entry = new DirectoryInfo(Path.Combine(directory, segment));
-            directory = entry.ResolveLinkTarget(returnFinalTarget: false) is { } target
-                ? ResolveWindowsDirectory(target.FullName, linkDepth + 1)
-                : entry.FullName;
-        }
-        return directory;
-    }
+    private static string ResolvePath(string path) => OperatingSystem.IsWindows()
+        ? WindowsCatalogFileSystem.ResolvePath(path)
+        : ResolveUnixPath(path);
 
     private static string ResolveUnixPath(string path)
     {
