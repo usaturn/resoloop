@@ -429,15 +429,18 @@ public sealed partial class ApplyWorkflowTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task RelocatableChildCreationResumesWithoutWorldIdentity(bool lostResponse)
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public async Task RelocatableChildCreationResumesWithoutWorldIdentity(bool lostResponse, bool unrelatedSameName)
     {
         var rootOnly = ReloadDocument("child-without-world", WithoutChildren(RelocatableChildWorld));
         var client = new FakeResoniteClient(rootOnly) { WorldSessionId = null };
         var service = new WorldService(client);
         var state = Path.Combine(_root, "child-without-world.state.json");
         await service.ApplyAsync(rootOnly, new ApplyOptions(state));
+        var managed = Assert.Single(client.Root.Children);
+        if (unrelatedSameName) await client.CreateSlotAsync(new SlotCreateRequest(client.Root.Id, "ChildTool"));
         var full = ReloadDocument("child-without-world-full", RelocatableChildWorld);
         client.ResetWriteCounts();
         if (lostResponse) client.LoseResponseOnWrite = 1; else client.FailOnWrite = 1;
@@ -448,7 +451,7 @@ public sealed partial class ApplyWorkflowTests
 
         await service.ApplyAsync(full, new ApplyOptions(state));
 
-        Assert.Single(Assert.Single(client.Root.Children).Children);
+        Assert.Single(managed.Children);
     }
 
     [Fact]

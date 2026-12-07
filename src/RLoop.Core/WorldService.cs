@@ -1112,14 +1112,19 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
                          .OrderBy(pair => SavedSegments(pair.Value).Count))
             {
                 var evidence = RelocatableSlotEvidence(state, key);
-                world ??= await client.GetSlotAsync("Root", 64, true, cancellationToken);
                 if (evidence.Length == 0)
                 {
-                    // Without evidence the saved path is the only match; a same-name Slot elsewhere may be the moved item.
-                    if (HasSlotNamed(world, SavedSegments(saved).LastOrDefault() ?? string.Empty))
-                        relocatableNamesElsewhere.Add(key);
+                    // Without evidence only the saved path identifies the Slot. An item root missing there may have been
+                    // moved by equipping, so a same-name Slot elsewhere stops its creation; children resume by saved path.
+                    if (key == document.Slot!.Key)
+                    {
+                        world ??= await client.GetSlotAsync("Root", 64, true, cancellationToken);
+                        if (HasSlotNamed(world, SavedSegments(saved).LastOrDefault() ?? string.Empty))
+                            relocatableNamesElsewhere.Add(key);
+                    }
                     continue;
                 }
+                world ??= await client.GetSlotAsync("Root", 64, true, cancellationToken);
                 var resolved = FindRelocatableSlot(world, key, saved.Path, SavedSegments(saved), evidence);
                 if (resolved is null) continue;
                 relocatedSlots.Add(key, resolved);
