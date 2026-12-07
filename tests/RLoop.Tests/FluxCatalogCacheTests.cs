@@ -182,6 +182,45 @@ public sealed class FluxCatalogCacheTests(CommandProbeFixture probe) : IDisposab
         Assert.NotEqual(Node(original), Node(await Generate(library)));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task TracksTheActualDllWhenASymlinkTargetContainsAParentSegment(bool directoryLink)
+    {
+        // This fixture relies on POSIX traversal of a symlink before the following "..".
+        if (OperatingSystem.IsWindows()) return;
+        var other = Directory.CreateDirectory(Path.Combine(_root, "other")).FullName;
+        var target = Directory.CreateDirectory(Path.Combine(other, "managed")).FullName;
+        var child = Directory.CreateDirectory(Path.Combine(other, "child")).FullName;
+        var lexicalTarget = Directory.CreateDirectory(Path.Combine(_root, "managed")).FullName;
+        Directory.CreateSymbolicLink(Path.Combine(_root, "route"), child);
+        var dll = Path.Combine(target, "Engine.dll");
+        File.WriteAllText(dll, "actual");
+        File.WriteAllText(Path.Combine(lexicalTarget, "Engine.dll"), "different path");
+
+        Directory.CreateDirectory(Library);
+        var relativeTarget = Path.Combine("route", "..", "managed");
+        var library = Library;
+        if (directoryLink)
+        {
+            library = Path.Combine(_root, "latest");
+            Directory.CreateSymbolicLink(library, relativeTarget);
+        }
+        else
+        {
+            File.CreateSymbolicLink(Path.Combine(library, "Engine.dll"),
+                Path.Combine("..", relativeTarget, "Engine.dll"));
+        }
+
+        var initial = await Generate(library);
+        Assert.Equal(Node(initial), Node(await Generate(library)));
+
+        File.WriteAllText(dll, "updated with a new length");
+        var updated = await Generate(library);
+        Assert.NotEqual(Node(initial), Node(updated));
+        Assert.NotEqual(initial.CachePath, updated.CachePath);
+    }
+
     private static bool TryCreateLink(string path, string target, bool directory)
     {
         try

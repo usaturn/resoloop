@@ -57,7 +57,18 @@ public static class FluxNodeCatalog
                     ExitCodes.ExternalToolFailed,
                     suggestions: ["Finish updating the managed DLL directory, then rerun the command."]);
             cancellationToken.ThrowIfCancellationRequested();
-            File.Move(documentPath, cachePath, overwrite: true);
+            try
+            {
+                File.Move(documentPath, cachePath, overwrite: true);
+            }
+            catch (UnauthorizedAccessException) when (OperatingSystem.IsWindows())
+            {
+                WindowsCatalogReplacement.Replace(documentPath, cachePath);
+            }
+            catch (IOException ex) when (OperatingSystem.IsWindows() && (ex.HResult & 0xffff) == 32)
+            {
+                WindowsCatalogReplacement.Replace(documentPath, cachePath);
+            }
             return document;
         }
         finally
