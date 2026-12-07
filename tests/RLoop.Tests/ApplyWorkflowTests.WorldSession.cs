@@ -36,6 +36,41 @@ public sealed partial class ApplyWorkflowTests
           "components":[{"key":"child-anchor","type":"Test.Target","fields":{"Enabled":true},"identityFields":["Enabled"]}]}]}
         """;
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RelocatableSlotResumesAfterUnconfirmedComponentCreation(bool reopened)
+    {
+        var document = ReloadDocument("relocatable-resume", RelocatableBindings);
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "relocatable-resume.state.json");
+        await service.ApplyAsync(document, new ApplyOptions(state));
+
+        var manifest = JsonNode.Parse(RelocatableBindings)!;
+        manifest["components"]!.AsArray().Add(JsonNode.Parse("""{"key":"extra","type":"Test.Source"}"""));
+        var extended = ReloadDocument("relocatable-resume-extended", manifest.ToJsonString());
+        client.ResetWriteCounts();
+        client.FailOnWrite = 1;
+        await Assert.ThrowsAsync<IOException>(() => service.ApplyAsync(extended, new ApplyOptions(state)));
+        client.FailOnWrite = null;
+        if (reopened) client.ReloadWorld("reconnected");
+        else
+        {
+            client.SessionId = "reconnected";
+            client.WorldSessionId = null;
+        }
+        client.ResetWriteCounts();
+
+        var originalSlot = Assert.Single(client.Root.Children);
+        Assert.Equal(originalSlot.Id, await service.ResolveSlotSelectorAsync("$slot:root", state));
+        var resumed = await service.ApplyAsync(extended, new ApplyOptions(state));
+
+        Assert.Equal(originalSlot.Id, resumed.SlotId);
+        Assert.Equal(1, resumed.ComponentsAdded);
+        Assert.Equal(1, client.Writes);
+    }
+
     [Fact]
     public async Task ReloadedRelocatableBindingsDoNotTargetReusedIds()
     {

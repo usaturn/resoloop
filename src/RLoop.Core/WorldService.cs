@@ -353,7 +353,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         CancellationToken cancellationToken)
     {
         var state = ApplyStateStore.Load(Path.GetFullPath(stateFile), stable.OwnershipKey);
-        var evidence = state.Components.Values.Where(component => component.SlotKey == stable.Key).ToArray();
+        var evidence = RelocatableSlotEvidence(state, stable.Key);
         if (evidence.Length == 0)
             throw new RLoopException("STABLE_RELOCATABLE_EVIDENCE_MISSING",
                 $"Runtime-relocatable Slot '{stable.Key}' has no managed Component evidence for a safe world-wide search.",
@@ -368,7 +368,11 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
     private static RLoopException RelocatableSlotNotFound(string key, string path, IReadOnlyList<string> segments) =>
         new("STABLE_RELOCATABLE_SLOT_NOT_FOUND",
             $"Runtime-relocatable Slot '{key}' could not be uniquely re-resolved from its saved evidence.",
-            ExitCodes.NotFound, new Dictionary<string, object?> { ["savedPath"] = path, ["name"] = segments.LastOrDefault() });
+            ExitCodes.NotFound, new Dictionary<string, object?> { ["savedPath"] = path, ["name"] = segments.LastOrDefault() },
+            ["Preserve the state and inspect the Slot and its managed Components before applying again. If the original world session is still running, restore discovery to verify its saved IDs."]);
+
+    private static ApplyStateComponent[] RelocatableSlotEvidence(ApplyState state, string slotKey) =>
+        state.Components.Values.Where(component => component.SlotKey == slotKey && !component.PendingCreate).ToArray();
 
     private static SlotInfo? FindRelocatableSlot(SlotInfo world, string key, string path, IReadOnlyList<string> segments,
         IReadOnlyList<ApplyStateComponent> evidence)
@@ -580,7 +584,11 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
                     // A new Component may be created even if its response is lost. Its old source's
                     // declarations cannot prove which asset the replacement's fields now contain.
                     prepared.State.Components[component.StableKey] = CreateComponentState(component, string.Empty)
-                        with { AssetFields = new Dictionary<string, JsonElement>() };
+                        with
+                        {
+                            AssetFields = new Dictionary<string, JsonElement>(),
+                            PendingCreate = component.SupersededId is null
+                        };
                     Checkpoint(prepared);
                     var created = await client.AddComponentAsync(component.Node.Id!, component.Spec.Type, initialFields, cancellationToken);
                     component.Id = created.Id;
@@ -750,7 +758,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         }
         catch (OperationCanceledException ex)
         {
-            throw new RLoopException("APPLY_CANCELLED", "Apply was cancelled; completed operations were checkpointed and the same command can resume safely.",
+            throw new RLoopException("APPLY_CANCELLED", "Apply was cancelled. Completed operations were checkpointed. Review the checkpoint before retrying.",
                 ExitCodes.OperationFailed, new Dictionary<string, object?>
                 {
                     ["stateFile"] = prepared.StatePath,
@@ -1094,7 +1102,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
             foreach (var (key, saved) in state.Slots.Where(pair => pair.Value.RuntimeRelocatable)
                          .OrderBy(pair => SavedSegments(pair.Value).Count))
             {
-                var evidence = state.Components.Values.Where(component => component.SlotKey == key).ToArray();
+                var evidence = RelocatableSlotEvidence(state, key);
                 if (evidence.Length == 0) continue;
                 world ??= await client.GetSlotAsync("Root", 64, true, cancellationToken);
                 var resolved = FindRelocatableSlot(world, key, saved.Path, SavedSegments(saved), evidence);
@@ -1632,7 +1640,8 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
             // Keep the binding and its position, so later plans in this session and SaveSlotIndexesAsync still find it.
             var index = slot.Components.ToList().FindIndex(candidate => candidate.Id == component.Id);
             if (stateComponent.Value.Id != component.Id || stateComponent.Value.ComponentIndex != index)
-                prepared.State.Components[stateComponent.Key] = stateComponent.Value with { Id = component.Id, ComponentIndex = index };
+                prepared.State.Components[stateComponent.Key] = stateComponent.Value with
+                    { Id = component.Id, ComponentIndex = index, PendingCreate = false };
             var deletion = new DeletionRuntime("component", stateComponent.Key, component.Id,
                 slot.Path + "/@" + stateComponent.Key, "stable key is no longer declared inside the owned boundary",
                 SlotKey: stateComponent.Value.SlotKey, SlotId: slot.Id);
@@ -2783,7 +2792,8 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
             if (current is null || !prepared.State.Components.TryGetValue(component.StableKey, out var saved)) continue;
             var slot = component.RelocationSource is null ? component.Node.Existing : FindStateSlot(prepared, saved.SlotKey);
             var index = slot!.Components.ToList().FindIndex(candidate => candidate.Id == current.Id);
-            prepared.State.Components[component.StableKey] = saved with { Id = current.Id, ComponentIndex = index };
+            prepared.State.Components[component.StableKey] = saved with
+                { Id = current.Id, ComponentIndex = index, PendingCreate = false };
             prepared.ConfirmedComponentKeys.Add(component.StableKey);
         }
 

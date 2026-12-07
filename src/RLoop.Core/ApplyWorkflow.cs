@@ -632,7 +632,12 @@ internal sealed record ApplyStateComponent(string Id, string SlotKey, string Typ
     IReadOnlyDictionary<string, JsonElement>? AssetFields = null,
     // The Component that a list-shrink recreate replaces, kept until apply removes it. Null when no recreate is in progress,
     // and then not written, so that a state without a recreate stays unchanged.
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SupersededId = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? SupersededId = null)
+{
+    // A write-ahead record may exist even if the Component creation request did not land.
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)]
+    public bool PendingCreate { get; init; }
+}
 internal sealed record ApplyStateAsset(string Kind, string SourceHash, string Url);
 
 internal sealed class ApplyState
