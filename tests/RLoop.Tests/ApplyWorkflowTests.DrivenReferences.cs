@@ -1,9 +1,105 @@
+using System.Text.Json;
+using RLoop.Cli;
 using RLoop.Core;
 
 namespace RLoop.Tests;
 
+[CollectionDefinition("Driven reference stderr", DisableParallelization = true)]
+public sealed class DrivenReferenceStderrCollection;
+
+[Collection("Driven reference stderr")]
 public sealed partial class ApplyWorkflowTests
 {
+    [Theory]
+    [InlineData("fields")]
+    [InlineData("initialFields")]
+    public async Task DrivenReferenceDiagnosticShowsBothDeclarationSites(string receiverFields)
+    {
+        var document = DrivenTextureDocument(receiverFields);
+        var client = new FakeResoniteClient(document);
+        client.ReflectedMembers[("Test.Mux", "Target")] =
+            new("Target", "reference", TextureDriveReference, null, TextureAssetReference);
+        client.ReflectedMembers[("Test.Material", "Texture")] =
+            new("Texture", "reference", TextureAssetReference, null, "[FrooxEngine]FrooxEngine.IAssetProvider<>");
+        var service = new WorldService(client);
+        var state = Path.Combine(_root, "diagnostic.state.json");
+        var strict = await ApplyDocumentValidator.ValidateAsync(document, client);
+        var errors = new[]
+        {
+            Assert.Throws<RLoopException>(() => ApplyDocumentValidator.ThrowIfInvalid(strict)),
+            await Assert.ThrowsAsync<RLoopException>(() => service.PlanApplyAsync(document, new ApplyOptions(state))),
+            await Assert.ThrowsAsync<RLoopException>(() => service.ApplyAsync(document, new ApplyOptions(state)))
+        };
+
+        foreach (var error in errors)
+        {
+            Assert.Equal("APPLY_VALIDATION_FAILED", error.Code);
+            var issue = Assert.Single(Assert.IsAssignableFrom<IReadOnlyList<ApplyValidationIssue>>(error.Context["issues"]));
+            Assert.Equal("APPLY_DRIVEN_REFERENCE_CONFLICT", issue.Code);
+            var text = CaptureError(error, json: false);
+            var detail = Assert.Single(text.Split('\n'), line => line.Contains(issue.Path, StringComparison.Ordinal));
+            Assert.Contains(issue.Code, detail);
+            Assert.Contains("mux.Target", detail);
+            Assert.Contains("material.Texture", detail);
+            Assert.Contains($"$.components[0].{receiverFields}.Texture", detail);
+
+            using var json = JsonDocument.Parse(CaptureError(error, json: true));
+            var failure = json.RootElement.GetProperty("error");
+            Assert.Equal(error.Code, failure.GetProperty("code").GetString());
+            var savedIssue = Assert.Single(failure.GetProperty("context").GetProperty("issues").EnumerateArray());
+            Assert.Equal(issue.Code, savedIssue.GetProperty("code").GetString());
+            Assert.Equal(issue.Path, savedIssue.GetProperty("path").GetString());
+            Assert.Equal(issue.Message, savedIssue.GetProperty("message").GetString());
+        }
+        Assert.Equal(0, client.Writes);
+        Assert.False(File.Exists(state));
+    }
+
+    [Fact]
+    public async Task DrivenReferenceDiagnosticDisplaysEveryConflictInValidationOrder()
+    {
+        var document = Document("two-driven", """
+            [{"key":"first-material","type":"Test.Material","fields":{"Texture":"$component:atlas"}},
+             {"key":"first-mux","type":"Test.Mux","fields":{"Target":"$member:first-material.Texture"}},
+             {"key":"second-material","type":"Test.Material","initialFields":{"Texture":"$component:atlas"}},
+             {"key":"second-mux","type":"Test.Mux","fields":{"Target":"$member:second-material.Texture"}},
+             {"key":"atlas","type":"Test.Texture"}]
+            """);
+        var client = new FakeResoniteClient(document);
+        client.ReflectedMembers[("Test.Mux", "Target")] =
+            new("Target", "reference", TextureDriveReference, null, TextureAssetReference);
+        client.ReflectedMembers[("Test.Material", "Texture")] =
+            new("Texture", "reference", TextureAssetReference, null, "[FrooxEngine]FrooxEngine.IAssetProvider<>");
+        var strict = await ApplyDocumentValidator.ValidateAsync(document, client);
+        var issues = strict.Issues.Where(issue => issue.Code == "APPLY_DRIVEN_REFERENCE_CONFLICT").ToArray();
+        Assert.Equal(2, issues.Length);
+        var error = Assert.Throws<RLoopException>(() => ApplyDocumentValidator.ThrowIfInvalid(strict));
+        var text = CaptureError(error, json: false);
+        var lines = text.Split('\n');
+        var positions = issues.Select(issue => Array.FindIndex(lines, line =>
+            line.Contains(issue.Path, StringComparison.Ordinal) && line.Contains(issue.Message, StringComparison.Ordinal))).ToArray();
+        Assert.All(positions, position => Assert.True(position >= 0, "Each conflict must have its own diagnostic line."));
+        Assert.True(positions[0] < positions[1], "Conflict diagnostics must follow validation order.");
+        Assert.Equal(0, client.Writes);
+    }
+
+    private static string CaptureError(RLoopException error, bool json)
+    {
+        var previous = Console.Error;
+        using var captured = new StringWriter();
+        try
+        {
+            Console.SetError(captured);
+            using var writer = new OutputWriter(json);
+            writer.Error(error);
+            return captured.ToString();
+        }
+        finally
+        {
+            Console.SetError(previous);
+        }
+    }
+
     private const string TextureAssetReference = "[FrooxEngine]FrooxEngine.AssetRef<[FrooxEngine]FrooxEngine.ITexture2D>";
     private const string TextureDriveReference = "[FrooxEngine]FrooxEngine.DriveRef<" + TextureAssetReference + ">";
 

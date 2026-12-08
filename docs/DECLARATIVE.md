@@ -194,7 +194,7 @@ checkpoint schema 2はSlotのexact name segmentsを保存します。`resoloop s
 
 同じ表示名でも新keyは新roleとして作成し、旧roleのprune対象とは別IDにします。live/stale keyの同一Slot所有は`APPLY_SLOT_OWNERSHIP_CONFLICT`で変更前に停止します。Component/Slotのライフサイクル変更後はsymbolic referenceを読み戻して1回修復し、なお保持されない場合は`APPLY_REFERENCE_NOT_RETAINED`を返します。旧driverがtargetを占有する場合は明示pruneの計画を確認してください。自動でpruneを有効化することはありません。
 
-同じ manifest 内に Reflection で確認できる駆動元と受け側の stable selector がある場合、`validate --strict` と diff/apply の事前検証は `APPLY_DRIVEN_REFERENCE_CONFLICT` を返します。対象は確認済みの `DriveRef<AssetRef<T>>` です。通常の `validate` はオフラインで宣言の形と参照の構文を検査します。
+同じ manifest 内に Reflection で確認できる駆動元と受け側の stable selector がある場合、`validate --strict` と diff/apply の事前検証は書き込み前に停止します。外側のエラーコードは `APPLY_VALIDATION_FAILED`、詳細コードは `APPLY_DRIVEN_REFERENCE_CONFLICT` です。既定のテキスト出力には競合ごとに駆動元の宣言位置とキー／メンバー、受け側の宣言位置とキー／メンバーを表示します。JSON では詳細を `error.context.issues[]` の `code`、`path`、`message` で確認できます。対象は確認済みの `DriveRef<AssetRef<T>>` です。通常の `validate` はオフラインで宣言の形と参照の構文を検査します。
 
 保存済みの参照を使って Component を探し直すときは、現行の展開済み宣言の `fields` または `initialFields` に stable selector が残るメンバーを照合に使います。そのメンバーの参照先を変更するときも、前回の checkpoint の参照先で元の Component を特定してから更新します。条件を外した後、同型 Component が残る状態で参照先が未解決、または候補が 1 件に絞れない場合は、位置を使わず変更前に `STABLE_COMPONENT_AMBIGUOUS` で停止します。宣言から消えたキーを prune する場合は、そのキーに記録した参照条件を使います。再照合で、型・メンバー・identity が一致する保存 ID の Component が同じ Slot に残っていても、保存参照を照合して候補が 0 件になる場合は `STABLE_COMPONENT_AMBIGUOUS`（`saved-reference-mismatch`）で止まります。受け側の宣言から駆動される参照を外したら、diff で既存の Component を再利用できることを確認してから apply してください。`observe` と Flux binding は checkpoint の情報だけで解決するため、apply で更新した checkpoint を使います。
 
