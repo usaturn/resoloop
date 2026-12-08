@@ -120,6 +120,54 @@ public sealed partial class ApplyWorkflowTests
         Assert.Equal(atlas1, live.Members["Target"].TargetId);
     }
 
+    [Fact]
+    public async Task ComponentRelocationStopsOnSavedReferenceMismatch()
+    {
+        var manifest = Path.Combine(_root, "relocation.json");
+        File.WriteAllText(manifest, """
+            {"schemaVersion":"1","ownership":{"key":"move-driven"},"slot":{"key":"root","name":"Managed","parent":"Root"},
+             "components":[{"key":"material","type":"Test.Material","initialFields":{"Target":"$component:atlas-0"}},
+                           {"key":"atlas-0","type":"Test.TextureA"},{"key":"atlas-1","type":"Test.TextureB"}],
+             "children":[{"slot":{"key":"destination","name":"Destination"}}]}
+            """);
+        var document = ApplyDocument.Load(manifest);
+        var client = new FakeResoniteClient(document);
+        var service = new WorldService(client);
+        var stateFile = Path.Combine(_root, "move-driven.state.json");
+        var options = new ApplyOptions(stateFile);
+        await service.ApplyAsync(document, options);
+        var saved = ApplyStateStore.Load(stateFile, "move-driven");
+        var materialId = saved.Components["material"].Id;
+        var currentTarget = saved.Components["atlas-1"].Id;
+        await client.SetComponentMemberAsync(materialId, "Target", currentTarget);
+        client.WorldSessionId = "next-world";
+        client.ResetWriteCounts();
+        var checkpoint = File.ReadAllBytes(stateFile);
+
+        var material = document.Components!.Single(component => component.Key == "material");
+        var moved = document with
+        {
+            Components = document.Components!.Where(component => component != material).ToArray(),
+            Children = [Assert.Single(document.Children!) with { Components = [material] }]
+        };
+        var diffError = await Assert.ThrowsAsync<RLoopException>(() => service.PlanApplyAsync(moved, options));
+        var applyError = await Assert.ThrowsAsync<RLoopException>(() => service.ApplyAsync(moved, options));
+
+        foreach (var error in new[] { diffError, applyError })
+        {
+            Assert.Equal("STABLE_COMPONENT_AMBIGUOUS", error.Code);
+            Assert.Equal("saved-reference-mismatch", error.Context["reason"]);
+            Assert.Equal(materialId, error.Context["savedId"]);
+            Assert.Contains("Target", Assert.IsType<string[]>(error.Context["members"]));
+        }
+        Assert.Equal(0, client.Writes);
+        Assert.Equal(checkpoint, File.ReadAllBytes(stateFile));
+        var root = Assert.Single(client.Root.Children);
+        var original = Assert.Single(root.Components, component => component.Id == materialId);
+        Assert.Equal(currentTarget, original.Members["Target"].TargetId);
+        Assert.Empty(Assert.Single(root.Children).Components);
+    }
+
     private ApplyDocument DrivenTextureDocument(string receiverFields) => Document("strict-driven", $$$"""
         [{"key":"material","type":"Test.Material","{{{receiverFields}}}":{"Texture":"$component:atlas"}},
          {"key":"mux","type":"Test.Mux","fields":{"Target":"$member:material.Texture"},"initialFields":{"Index":0}},

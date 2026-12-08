@@ -1283,8 +1283,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
                             topologyTargets, stateComponent is not null &&
                             HasUnchangedSlotId(prepared, stateComponent.SlotKey, node.Existing?.Id),
                             rejectSavedReferenceMismatch: stateComponent is not null &&
-                            node.Existing is { Id: { Length: > 0 } observedSlotId } &&
-                            prepared.SavedSlotIds.GetValueOrDefault(stateComponent.SlotKey) == observedSlotId);
+                            MatchesSavedSlotId(prepared, stateComponent.SlotKey, node.Existing?.Id));
                 }
                 // Like a move, a recreate needs a saved record: the first adopting apply updates existing content in place.
                 // A resumed recreate whose replaced Component is already gone starts again if the declaration shrank further.
@@ -1318,7 +1317,8 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
                     // stops it with key-not-declared.
                     runtime.RelocationSource = sourceSlot is null || !string.IsNullOrEmpty(stateComponent.SupersededId) ? null :
                         MatchComponent(sourceSlot.Components, spec.Type, ordinal, stateComponent, prepared.SameSession,
-                            topologyTargets, HasUnchangedSlotId(prepared, stateComponent.SlotKey, sourceSlot.Id));
+                            topologyTargets, HasUnchangedSlotId(prepared, stateComponent.SlotKey, sourceSlot.Id),
+                            rejectSavedReferenceMismatch: MatchesSavedSlotId(prepared, stateComponent.SlotKey, sourceSlot.Id));
                     if (runtime.RelocationSource?.Id == existing?.Id) runtime.RelocationSource = null;
                     if (runtime.RelocationSource is not null)
                         (runtime.RelocationSourceSlotKey, runtime.RelocationSourceSlotId) = (stateComponent.SlotKey, sourceSlot!.Id);
@@ -2295,7 +2295,10 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         prepared.State.Slots.TryGetValue(slotKey, out var stateSlot) ? FindManagedSlot(prepared, slotKey, stateSlot) : null;
 
     private static bool HasUnchangedSlotId(PreparedApply prepared, string key, string? observedId) =>
-        prepared.Relationship != WorldSessionRelationship.Different && !string.IsNullOrWhiteSpace(observedId) &&
+        prepared.Relationship != WorldSessionRelationship.Different && MatchesSavedSlotId(prepared, key, observedId);
+
+    private static bool MatchesSavedSlotId(PreparedApply prepared, string key, string? observedId) =>
+        !string.IsNullOrWhiteSpace(observedId) &&
         prepared.SavedSlotIds.GetValueOrDefault(key) == observedId;
 
     private static ComponentSummary? MatchComponent(IReadOnlyList<ComponentSummary> components, string type, int ordinal,
