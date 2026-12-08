@@ -2351,7 +2351,8 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
     private static StateTopology ResolveStateTopologyTargets(PreparedApply prepared,
         string key, ApplyStateComponent state, HashSet<string> resolving)
     {
-        if (state.ReferenceSelectors is not { Count: > 0 } || !resolving.Add(key)) return default;
+        if (state.ReferenceSelectors is not { Count: > 0 }) return default;
+        var entered = resolving.Add(key);
         try
         {
             var current = prepared.ComponentDeclarations.GetValueOrDefault(key);
@@ -2367,7 +2368,8 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
                     reduced = true;
                     continue;
                 }
-                var target = ResolveStateReferenceId(prepared, reference.Value, resolving);
+                // A cycle prevents resolving the target, but it does not restore an omitted selector.
+                var target = entered ? ResolveStateReferenceId(prepared, reference.Value, resolving) : null;
                 if (target is not null) result[reference.Key] = target;
                 else unresolved = true;
             }
@@ -2375,7 +2377,7 @@ public sealed partial class WorldService(IResoniteClient client, string? generat
         }
         finally
         {
-            resolving.Remove(key);
+            if (entered) resolving.Remove(key);
         }
     }
 

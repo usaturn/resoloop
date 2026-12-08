@@ -90,6 +90,32 @@ public sealed partial class ApplyWorkflowTests
     }
 
     [Fact]
+    public async Task TextInputReloadDoesNotChooseByIndexWhenAReferenceCycleRevisitsTheInput()
+    {
+        var (client, service, document, state) = await PrepareTextInputReloadAsync(circular: true);
+        var slot = Assert.Single(client.Root.Children).Children.Single(child => child.Name == "Input");
+        var input = slot.Components.Single(component => component.Type == "Test.Input");
+        var editor = slot.Components.Single(component => component.Type == "Test.Editor");
+        var decoyInput = client.PrependComponent(slot, input.Type, new Dictionary<string, string> { ["Mesh"] = "" });
+        var decoyEditor = client.PrependComponent(slot, editor.Type, new Dictionary<string, string>
+        {
+            ["Target"] = editor.Members["Target"].TargetId!,
+            ["Mesh"] = decoyInput.Id,
+        });
+        await client.SetComponentMemberAsync(decoyInput.Id, "Target", decoyEditor.Id);
+        var checkpoint = File.ReadAllBytes(state);
+        client.ResetWriteCounts();
+
+        var diffError = await Assert.ThrowsAsync<RLoopException>(() => service.PlanApplyAsync(document, new ApplyOptions(state)));
+        var applyError = await Assert.ThrowsAsync<RLoopException>(() => service.ApplyAsync(document, new ApplyOptions(state)));
+
+        Assert.Equal("STABLE_COMPONENT_AMBIGUOUS", diffError.Code);
+        Assert.Equal("STABLE_COMPONENT_AMBIGUOUS", applyError.Code);
+        Assert.Equal(0, client.Writes);
+        Assert.Equal(checkpoint, File.ReadAllBytes(state));
+    }
+
+    [Fact]
     public async Task TextInputReloadUsesTheSavedReferenceBeforeApplyingAChangedTarget()
     {
         var (client, service, document, state) = await PrepareTextInputReloadAsync();
@@ -151,7 +177,8 @@ public sealed partial class ApplyWorkflowTests
         Assert.Equal(0, client.Writes);
     }
 
-    private async Task<(FakeResoniteClient Client, WorldService Service, ApplyDocument Updated, string State)> PrepareTextInputReloadAsync()
+    private async Task<(FakeResoniteClient Client, WorldService Service, ApplyDocument Updated, string State)>
+        PrepareTextInputReloadAsync(bool circular = false)
     {
         // Target and Mesh are reference members in the fake. The input has two saved dependencies,
         // like TextField.Editor and TextField.__text, and the consumer refers to the input itself.
@@ -168,8 +195,13 @@ public sealed partial class ApplyWorkflowTests
                {"slot":{"key":"other","name":"Other"},
                 "components":[{"key":"other-editor","type":"Test.Editor","fields":{"Target":"$component:text"}}]}]}
             """;
-        var original = ReloadDocument("text-input-old", old);
-        var updated = ReloadDocument("text-input-updated", old.Replace(",\"Mesh\":\"$component:text\"", "", StringComparison.Ordinal));
+        var originalManifest = circular
+            ? old.Replace("\"key\":\"editor\",\"type\":\"Test.Editor\",\"fields\":{\"Target\":\"$component:text\"}",
+                "\"key\":\"editor\",\"type\":\"Test.Editor\",\"fields\":{\"Target\":\"$component:text\",\"Mesh\":\"$component:input\"}",
+                StringComparison.Ordinal)
+            : old;
+        var original = ReloadDocument("text-input-old", originalManifest);
+        var updated = ReloadDocument("text-input-updated", originalManifest.Replace(",\"Mesh\":\"$component:text\"", "", StringComparison.Ordinal));
         var client = new FakeResoniteClient(original);
         var service = new WorldService(client);
         var state = Path.Combine(_root, "text-input-reload.state.json");
