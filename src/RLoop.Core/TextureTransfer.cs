@@ -102,6 +102,7 @@ public static class TextureDecoder
 
         var major = header.Slice(majorOffset, 4);
         var still = major.SequenceEqual("avif"u8);
+        var sequence = major.SequenceEqual("msf1"u8);
         if (major.SequenceEqual("avis"u8)) return (MagickFormat.Avif, "animation");
         var compatibleOffset = majorOffset + 8;
         if (size < (ulong)compatibleOffset || size > (ulong)stream.Length || (size - (ulong)compatibleOffset) % 4 != 0)
@@ -114,14 +115,26 @@ public static class TextureDecoder
             stream.ReadExactly(brand);
             if (brand.SequenceEqual("avis"u8)) return (MagickFormat.Avif, "animation");
             still |= brand.SequenceEqual("avif"u8);
+            sequence |= brand.SequenceEqual("msf1"u8);
         }
-        return (still ? MagickFormat.Avif : null, null);
+        return still ? (MagickFormat.Avif, sequence ? "animation" : null) : (null, null);
     }
 
     private static (MagickFormat Format, string? Reason) InspectNewFormat(Stream stream, MagickFormat format)
     {
         try
         {
+            if (format == MagickFormat.Avif)
+            {
+                // Sequence brands were checked in IdentifyAvif. A still grid can expose its tiles
+                // as separate images, so read the same primary image that Decode will transfer.
+                using var primary = new MagickImage();
+                primary.Ping(stream, new MagickReadSettings { Format = format, FrameCount = 1 });
+                // heic:cicp is primaries/transfer/matrix/full-range. Transfer 16 is PQ, 18 is HLG.
+                var hdr = primary.GetAttribute("heic:cicp")?.Split('/') is [_, "16" or "18", ..];
+                return (format, hdr ? "hdr" : null);
+            }
+
             using var frames = new MagickImageCollection();
             frames.Ping(stream, new MagickReadSettings { Format = format, FrameCount = 2 });
             if (frames.Count == 0) return (format, "invalid-header");
@@ -130,9 +143,6 @@ public static class TextureDecoder
             var image = frames[0];
             if (format == MagickFormat.Tiff && (image.Depth != 8 || image.GetAttribute("tiff:photometric") != "RGB"))
                 return (format, "unsupported-tiff");
-            // heic:cicp is primaries/transfer/matrix/full-range. Transfer 16 is PQ, 18 is HLG.
-            if (format == MagickFormat.Avif && image.GetAttribute("heic:cicp")?.Split('/') is [_, "16" or "18", ..])
-                return (format, "hdr");
             return (format, null);
         }
         catch (MagickException) { return (format, "invalid-header"); }
