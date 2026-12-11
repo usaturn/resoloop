@@ -55,6 +55,11 @@ public sealed class TextureDecoderTests : IDisposable
     [Theory]
     [InlineData("lossless.webp", 96, 0)]
     [InlineData("rgb.webp", 255, 12)]
+    [InlineData("deflate.tiff", 255, 0)]
+    [InlineData("alpha.tiff", 96, 0)]
+    [InlineData("alpha.avif", 96, 12)]
+    [InlineData("sdr10.avif", 255, 12)]
+    [InlineData("two.gif", 255, 0)]
     public void DecodesStillTextureByContent(string name, int bottomAlpha, int tolerance)
     {
         var path = Write("texture.bin", File.ReadAllBytes(Fixture(name)));
@@ -74,6 +79,11 @@ public sealed class TextureDecoderTests : IDisposable
 
     [Theory]
     [InlineData("animation.webp", "animation")]
+    [InlineData("animation.avif", "animation")]
+    [InlineData("animation.tiff", "multi-page")]
+    [InlineData("gray.tiff", "unsupported-tiff")]
+    [InlineData("rgb16.tiff", "unsupported-tiff")]
+    [InlineData("pq.avif", "hdr")]
     public void RejectsUnsupportedMetadata(string name, string reason)
     {
         var path = Fixture(name);

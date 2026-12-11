@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using ImageMagick;
 
 namespace RLoop.Core;
@@ -71,7 +72,50 @@ public static class TextureDecoder
             return InspectNewFormat(stream, MagickFormat.WebP);
         }
 
+        if (header.StartsWith("II*\0"u8) || header.StartsWith("MM\0*"u8))
+            return InspectNewFormat(stream, MagickFormat.Tiff);
+
+        if (header.Length >= 16 && header[4..8].SequenceEqual("ftyp"u8))
+        {
+            var avif = IdentifyAvif(stream, header);
+            stream.Position = 0;
+            if (avif.Format is { } format)
+                return avif.Reason is null ? InspectNewFormat(stream, format) : avif;
+        }
+
         return (null, StbImageSharp.ImageInfo.FromStream(stream) is null ? "unknown-format" : null);
+    }
+
+    // The file-type box lists the major brand, a minor version, and zero or more compatible brands.
+    // An AVIF sequence can also list the still-image brand and carry a decodable primary image.
+    private static (MagickFormat? Format, string? Reason) IdentifyAvif(Stream stream, ReadOnlySpan<byte> header)
+    {
+        ulong size = BinaryPrimitives.ReadUInt32BigEndian(header);
+        var majorOffset = 8;
+        if (size == 1)
+        {
+            size = BinaryPrimitives.ReadUInt64BigEndian(header[8..]);
+            majorOffset = 16;
+        }
+        if (size == 0) size = (ulong)stream.Length;
+        if (header.Length < majorOffset + 4) return (null, null);
+
+        var major = header.Slice(majorOffset, 4);
+        var still = major.SequenceEqual("avif"u8);
+        if (major.SequenceEqual("avis"u8)) return (MagickFormat.Avif, "animation");
+        var compatibleOffset = majorOffset + 8;
+        if (size < (ulong)compatibleOffset || size > (ulong)stream.Length || (size - (ulong)compatibleOffset) % 4 != 0)
+            return still ? (MagickFormat.Avif, "invalid-header") : (null, null);
+
+        stream.Position = compatibleOffset;
+        Span<byte> brand = stackalloc byte[4];
+        while ((ulong)stream.Position < size)
+        {
+            stream.ReadExactly(brand);
+            if (brand.SequenceEqual("avis"u8)) return (MagickFormat.Avif, "animation");
+            still |= brand.SequenceEqual("avif"u8);
+        }
+        return (still ? MagickFormat.Avif : null, null);
     }
 
     private static (MagickFormat Format, string? Reason) InspectNewFormat(Stream stream, MagickFormat format)
@@ -81,7 +125,14 @@ public static class TextureDecoder
             using var frames = new MagickImageCollection();
             frames.Ping(stream, new MagickReadSettings { Format = format, FrameCount = 2 });
             if (frames.Count == 0) return (format, "invalid-header");
-            if (frames.Count > 1) return (format, "animation");
+            if (frames.Count > 1) return (format, format == MagickFormat.Tiff ? "multi-page" : "animation");
+
+            var image = frames[0];
+            if (format == MagickFormat.Tiff && (image.Depth != 8 || image.GetAttribute("tiff:photometric") != "RGB"))
+                return (format, "unsupported-tiff");
+            // heic:cicp is primaries/transfer/matrix/full-range. Transfer 16 is PQ, 18 is HLG.
+            if (format == MagickFormat.Avif && image.GetAttribute("heic:cicp")?.Split('/') is [_, "16" or "18", ..])
+                return (format, "hdr");
             return (format, null);
         }
         catch (MagickException) { return (format, "invalid-header"); }
@@ -95,6 +146,8 @@ public static class TextureDecoder
         reason switch
         {
             "hdr" => $"'{path}' is an HDR image; textureTransfer data sends 8-bit pixels only.",
+            "multi-page" => $"'{path}' contains multiple TIFF pages; a single page is required.",
+            "unsupported-tiff" => $"'{path}' is not an 8-bit RGB or RGBA TIFF.",
             "animation" => $"'{path}' is animated; a still image is required.",
             "invalid-header" => $"'{path}' has an unreadable image header.",
             "decoder-unavailable" => $"The native image decoder required for '{path}' could not be loaded.",
