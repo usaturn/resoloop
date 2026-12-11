@@ -360,7 +360,7 @@ Batch known managed fields with `resoloop observe '$member:state.Value' '$member
 [順序が必要な試行カウンター](docs/ORDERED-ATTEMPT-STUDY.md)は、条件付きWriteを試した後、成功・スキップ・失敗のいずれでも試行を記録する対照例です。2つの処理をつなぐSequenceを1個だけ使い、記録やリセットの依存するWriteは`bind _uniqueName = (Target <- value).OnWritten;`で接続します。6ケースの実機プローブと、実際のボタン操作の評価を分けて記録しています。
 
 ~~~powershell
-dotnet tool install --global Papaltine.FluxSDK --version 1.9.0
+dotnet tool install --global Papaltine.FluxSDK --version 1.11.0
 $env:RESONITE_MANAGED_DATA_PATH="D:\Users\star_\AppData\Local\RESO Launcher\profiles\profile1\Game"
 
 resoloop flux check examples/flux/ResoLoopHello.pg --project examples/flux --json
@@ -373,7 +373,9 @@ resoloop flux deploy-manifest examples/flux/resoloop.flux.json --json
 resoloop flux watch examples/flux/resoloop.flux.json --json
 ~~~
 
-`.pg`に対するbuild/check/watchは既存Flux-SDK CLIをラップします。`flux node search/describe`はFlux-SDKの通常metadata出力を、同名nodeをfull identity別に保持したversioned catalogへcacheします（1.9.0の`froox-docs --json`は同名keyで失敗するため使用しません）。`flux validate-manifest`は接続せずにJSON shape、source、dependency、module portとbindingの一対一対応を検査します。JSON module manifestに対するwatchは依存順に成功buildだけを再deployします。`$slot:key` parentはworld stateから現在session向けに検証・再解決されます。moduleの `bindings` ではFlux input名を `mode: "source"`、output名を `mode: "drive"` として `$slot:key` / `$component:key` / `$member:key.MemberName` へ接続できます。driveはmember targetだけを受け付けます。明示したCLI `--state` はcurrent directory基準、manifest内の`worldState`、`source`、`deployState`はmanifest基準です。Fluxの`int`/`int32`/`System.Int32`、`bool`/`System.Boolean`などのscalar aliasは同じ型として照合します。IDはworld stateのcomponent index、管理member、`identityFields`を使って再解決されます。source signatureの未結線port、方向・型不一致、Flux-SDK 1.9.xのinterface global inputはbuild/deploy前に、build成功後の0 nodeはdeploy前に構造化エラーになります。deployはFlux-SDK 1.9のLoader.replaceを利用し、deploy先の`parentSlotId`と、再観測した実module childの`moduleSlotIdBefore` / `moduleSlotIdAfter`、解決済みbinding、checkpoint recoveryを返します。`doctor`は最小check/build probeでmanaged-dataの明示pathまたは自動発見が実際に成功するか確認します。
+`.pg`に対するbuild/check/watchは既存Flux-SDK CLIをラップします。`flux node search/describe`はFlux-SDKの通常metadata出力を、同名nodeをfull identity別に保持したversioned catalogへcacheします（1.9.0の`froox-docs --json`は同名keyで失敗するため使用しません）。`flux validate-manifest`は接続せずにJSON shape、source、dependency、module portとbindingの一対一対応を検査します。JSON module manifestに対するwatchは依存順に成功buildだけを再deployします。`$slot:key` parentはworld stateから現在session向けに検証・再解決されます。moduleの `bindings` ではFlux input名を `mode: "source"`、output名を `mode: "drive"` として `$slot:key` / `$component:key` / `$member:key.MemberName` へ接続できます。driveはmember targetだけを受け付けます。明示したCLI `--state` はcurrent directory基準、manifest内の`worldState`、`source`、`deployState`はmanifest基準です。Fluxの`int`/`int32`/`System.Int32`、`bool`/`System.Boolean`などのscalar aliasは同じ型として照合します。IDはworld stateのcomponent index、管理member、`identityFields`を使って再解決されます。source signatureの未結線port、方向・型不一致、Flux-SDK 1.9.xのinterface global inputはbuild/deploy前に、build成功後の0 nodeはdeploy前に構造化エラーになります。deployはFlux-SDK 1.11 の Loader.Deployを利用し、deploy先の`parentSlotId`と、再観測した実module childの`moduleSlotIdBefore` / `moduleSlotIdAfter`、解決済みbinding、checkpoint recoveryを返します。`doctor`は最小check/build probeでmanaged-dataの明示pathまたは自動発見が実際に成功するか確認します。
+
+Flux-SDK 1.11 は宣言名に `.pg` を付けたスロットを作成します（例 `ResoLoopHello.pg`）。同じ親に 1.9 形式の `ResoLoopHello` が残っている場合、二重に実行されるのを防ぐためデプロイ前に停止します。既存のスロットと配線を確認し、古いモジュールを移行してから再実行してください。
 
 `resoloop doctor --library-path DIR --json` で DLL の探索先を指定できます。`resonite-managed-data` のプローブが失敗したら、メッセージに出た DLL と探索先を確認してください。SDK の全文が必要な場合は、同じ SDK・環境・実効パスで実在する小さな `.pg` に対して `resoloop flux check <file.pg> --json` を実行し、失敗時の `error.context.stdout` と `error.context.stderr` を読みます。`doctor --project DIR` を使った場合は、DIR に移動するか、実効の `--library-path` を絶対パスで渡してください。
 
