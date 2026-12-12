@@ -1,6 +1,8 @@
-# ResoniteLinkセッション探索
+[English](DISCOVERY.md)｜[日本語](DISCOVERY.ja.md)
 
-preview.13からNuGet配布版でも利用可能。公式`YellowDogMan.ResoniteLink` 0.13.1に含まれる`LinkSessionListener`をadapter内で使用し、UnitySDKと同じセッション通知を受信する。依存バージョンの更新やポート総当たりは不要。
+# ResoniteLink session discovery
+
+Available in the NuGet distribution as of preview.13. The adapter uses `LinkSessionListener`, which is included in the official `YellowDogMan.ResoniteLink` 0.13.1, and receives the same session announcements as the UnitySDK. No dependency version updates or port brute-forcing are required.
 
 ```powershell
 resoloop discover --json
@@ -9,35 +11,35 @@ resoloop status --url auto --session 'orange World' --json
 resoloop status --url auto --session 'S-...' --discovery-seconds 20 --json
 ```
 
-`discover`はUDP 12512を既定12秒間listenし、`durationSeconds`、`count`、`sessions`を返す。各候補は`sessionId`、`sessionName`、`url`、`lastSeenUtc`を持つ。待機時間は`--discovery-seconds`で1～60秒。公式通知間隔は10秒なので、短い待機で0件でも起動していないとは限らない。期限終了時の候補を返し、最初の通知だけで接続先を決めない。閉鎖通知、更新、期限切れは公式listenerに従い、adapterでも不正portと古い通知を除外する。
+`discover` listens on UDP 12512 for 12 seconds by default and returns `durationSeconds`, `count`, and `sessions`. Each candidate has `sessionId`, `sessionName`, `url`, and `lastSeenUtc`. The wait time is set with `--discovery-seconds`, from 1 to 60 seconds. The official announcement interval is 10 seconds, so 0 results from a short wait does not necessarily mean nothing is running. It returns the candidates present when the time expires and does not decide the target from the first announcement alone. Close announcements, updates, and expiry follow the official listener, and the adapter also excludes invalid ports and stale announcements.
 
-`--url auto`は既存のWebSocket接続を使うcommand（status、doctor、inspect、apply、live capture、Flux deployなど）で共通に使える。探索結果から一意に選択してから接続し、以後そのURLを使用する。`--session`はIDまたは名前との大文字小文字を区別する完全一致で、`--url auto`と組み合わせる。同名候補が複数ならIDで選ぶ。探索だけでは接続可能性やworld内容を検証していないため、実際の接続・対象確認は引き続き必要。
+`--url auto` works with any command that uses an existing WebSocket connection (status, doctor, inspect, apply, live capture, Flux deploy, etc.). It selects a unique result from discovery before connecting, and uses that URL from then on. `--session` is a case-sensitive exact match against the ID or the name, and is combined with `--url auto`. If several candidates share the same name, choose by ID. Discovery alone does not verify connectivity or world contents, so actual connection and target checks are still required.
 
-環境変数`RESONITE_LINK_URL=auto`またはconfigの`"resoniteLinkUrl": "auto"`でも有効にできる。既存のCLI > environment > project > user優先順位を保ち、通常のURL指定が失敗しても別セッションへ切り替えない。探索結果を自動的にconfigへ保存しない。URL未設定時はエラーの案内から探索を選べる。
+It can also be enabled with the environment variable `RESONITE_LINK_URL=auto` or `"resoniteLinkUrl": "auto"` in config. The existing CLI > environment > project > user precedence is kept, and a failure of a normal URL setting does not switch to another session. Discovery results are not automatically saved to config. When no URL is set, discovery can be chosen from the error guidance.
 
-同梱スキルを使うAIは、有効な接続先が未設定ならユーザーにportを尋ねる前に自分で`discover`を実行する。1件なら追加確認なしで接続し、複数なら既にユーザーが選んだsessionを優先し、未選択なら名前とURLを示して選んでもらう。0件なら20秒で1回再試行し、なお未検出なら有効化またはURLを依頼する。選択したURLは後続commandへ明示して、毎回の再探索と接続先の切り替わりを避ける。これはAIの作業手順であり、URL未指定のCLI自体が自動接続する仕様への変更ではない。
+An AI using the bundled skill runs `discover` by itself before asking the user for a port when no valid target is configured. If there is 1 result, it connects without further confirmation; if there are several, it prefers a session the user has already chosen, and if none has been chosen, it shows the names and URLs and asks the user to choose. If there are 0 results, it retries once with a 20-second wait, and if still nothing is found, it asks the user to enable ResoniteLink or provide the URL. The selected URL is passed explicitly to subsequent commands, to avoid rediscovering each time and switching targets. This is the AI's working procedure, not a change to the spec that makes the CLI itself connect automatically when no URL is specified.
 
-| 状態 | 結果 |
+| State | Result |
 | --- | --- |
-| `discover`が0件 | 成功、空の一覧。待機時間やResoniteLinkの有効化を確認 |
-| autoが0件／指定と一致しない | `RESONITE_DISCOVERY_NOT_FOUND` |
-| autoで複数一致 | `RESONITE_DISCOVERY_AMBIGUOUS`、候補一覧付き |
-| UDPをlistenできない | `RESONITE_DISCOVERY_UNAVAILABLE` |
-| 通常URLと`--session`を併用 | `DISCOVERY_SELECTOR_REQUIRES_AUTO` |
-| Ctrl+C／command deadline | listenerを破棄し、既存の`CANCELLED`／`COMMAND_TIMEOUT`を返す |
+| `discover` finds 0 | Success, empty list. Check the wait time and whether ResoniteLink is enabled |
+| auto finds 0 / nothing matches the selector | `RESONITE_DISCOVERY_NOT_FOUND` |
+| auto matches multiple | `RESONITE_DISCOVERY_AMBIGUOUS`, with the candidate list |
+| Cannot listen on UDP | `RESONITE_DISCOVERY_UNAVAILABLE` |
+| Normal URL combined with `--session` | `DISCOVERY_SELECTOR_REQUIRES_AUTO` |
+| Ctrl+C / command deadline | Disposes the listener and returns the existing `CANCELLED` / `COMMAND_TIMEOUT` |
 
-このPCのLANアドレスから来た通知も接続URLは`localhost`にする。実機ではLANアドレスへのWebSocket接続がHTTP 400になり、UnitySDKと同じlocalhost指定で接続できた。別PCからの通知は送信元アドレスと通知内の`linkPort`を組み合わせる（UDP送信元portを流用しない）。LAN越しの利用は通知到達と接続許可が必要で、リモート接続の実機検証は未実施。
+Even for announcements coming from this PC's LAN address, the connection URL is `localhost`. On a real machine, a WebSocket connection to the LAN address returned HTTP 400, and connecting with localhost, as the UnitySDK does, succeeded. For announcements from another PC, the sender address is combined with `linkPort` in the announcement (the UDP source port is not reused). Use across a LAN requires the announcement to arrive and the connection to be permitted; remote connections have not been verified on real machines.
 
-探索の`sessionId`は通知に含まれるワールドセッションID。`status`の`connectionId`はWebSocket接続ごとの診断情報。ワールドを再読込したら再探索し、以前のSlotやComponentのraw IDは手動で流用しない。
+The discovery `sessionId` is the world session ID included in the announcement. `connectionId` in `status` is per-WebSocket-connection diagnostic information. After reloading a world, rediscover, and do not manually reuse earlier Slot or Component raw IDs.
 
-生成コンテンツのapplyは、接続先URLに一意に対応するワールドセッションIDを取得できた場合、checkpointの`worldSessionId`に保存する。前回と現在の両方のIDが一致すれば、CLIを起動し直しても、現在のSlotやComponentに対して保存IDを照合する。旧checkpointでIDが欠落する場合、UDPを利用できない場合、接続先に対応する通知が一意に見つからない場合は、保存pathや管理Componentの証拠を使って照合する。[宣言適用とcheckpoint](DECLARATIVE.md)を参照。
+When applying generated content, if a world session ID that uniquely corresponds to the target URL can be obtained, apply saves it in the checkpoint's `worldSessionId`. If both the previous and current IDs match, the saved IDs are checked against the current Slots and Components even after restarting the CLI. If the ID is missing in an old checkpoint, if UDP is unavailable, or if no announcement uniquely corresponding to the target is found, matching uses the saved paths and the evidence of managed Components. See [Declarative apply and checkpoints](DECLARATIVE.md).
 
-実装根拠:
+Implementation basis:
 
-- [公式LinkSessionListener（0.13.1の固定commit）](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/LinkSessionListener.cs)
-- [公式通知モデル](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/ResoniteLinkSession.cs)
-- ユーザー指定のUnitySDK `Assets/ResoniteSDK/Editor/Managers/ResoniteLinkWindow.cs` のAutoDiscoveryとConnectPressed。参照のみでSDKは変更していない。
+- [Official LinkSessionListener (pinned commit for 0.13.1)](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/LinkSessionListener.cs)
+- [Official announcement model](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/ResoniteLinkSession.cs)
+- AutoDiscovery and ConnectPressed in the user-specified UnitySDK `Assets/ResoniteSDK/Editor/Managers/ResoniteLinkWindow.cs`. Referenced only; the SDK was not modified.
 
-live回帰テストは`RESOLOOP_RUN_INTEGRATION=1`でopt-in。複数セッションがある場合は`RESOLOOP_DISCOVERY_SESSION`でIDまたは名前を明示して`SessionDiscoveryIntegrationTests`を実行する。通知受信とsession情報取得だけを行い、worldを変更しない。
+The live regression test is opt-in with `RESOLOOP_RUN_INTEGRATION=1`. If there are multiple sessions, specify the ID or name explicitly with `RESOLOOP_DISCOVERY_SESSION` and run `SessionDiscoveryIntegrationTests`. It only receives announcements and retrieves session information, and does not modify the world.
 
-2026-09-19の実機確認: Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0の「orange World」を発見し、手動port指定なしで`ws://localhost:64696/`へ接続成功。command deadlineによる探索中断後にも、新しい探索・接続が成功した。
+Real-machine check on 2026-09-19: discovered "orange World" on Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0, and connected successfully to `ws://localhost:64696/` without specifying a port manually. After discovery was interrupted by a command deadline, a new discovery and connection also succeeded.

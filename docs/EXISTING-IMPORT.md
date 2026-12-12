@@ -1,3 +1,5 @@
+[English](EXISTING-IMPORT.md)｜[日本語](EXISTING-IMPORT.ja.md)
+
 # Existing-content import
 
 `import` registers an existing subtree without changing it. The graph is an observation baseline, not a request to restore every runtime value. Normal generated-content manifests retain their previous validation, ownership, tagging and lifecycle behavior.

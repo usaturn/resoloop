@@ -1,42 +1,44 @@
-# 時計塔テスト11の評価・統合改善計画
+[English](CLOCKTOWER-FEEDBACK.md)｜[日本語](CLOCKTOWER-FEEDBACK.ja.md)
 
-2026-09-11。test11のレポート、採用コンセプト、最終全景・近景、動作と回避処理の記録を戦車の計画と照合した。
+# Clock Tower Test 11 Evaluation and Integrated Improvement Plan
 
-最終時計塔は126,522三角形、123,196展開頂点、5材質・10描画セクション。回転4部位、ピストンの往復、局所光のパルスを実値で確認し、再applyは56 noOps／変更0／import0。初稿の低い三角形数を目標にせず造形を増やし、smooth normal調整で形状を維持して頂点を減らした点は新方針に合う。一方、コンセプトの彫刻・密集機構・固有の摩耗は十分再現されておらず、126kという数字だけで美術品質の達成を判断しない。FPSは評価対象外。
+2026-09-11. We checked the test11 report, the adopted concept, the final wide and close-up shots, and the records of behavior and workarounds against the tank plan.
 
-## 戦車計画からの変更
+The final clock tower has 126,522 triangles, 123,196 expanded vertices, 5 materials, and 10 draw sections. Rotation of 4 parts, the piston's reciprocating motion, and the local-light pulse were confirmed with actual values, and re-apply gave 56 noOps / 0 changes / 0 imports. Not targeting the first draft's low triangle count but adding modeling detail, and reducing vertices while preserving the shape through smooth normal adjustment, fit the new policy. On the other hand, the concept's carvings, dense machinery, and distinctive wear were not sufficiently reproduced, and the number 126k alone is not used to judge that the art quality was achieved. FPS is out of scope for evaluation.
 
-| 優先 | 項目 | 対応と検証 |
+## Changes from the Tank Plan
+
+| Priority | Item | Approach and verification |
 | --- | --- | --- |
-| P1・継続 | Nullable enum／書込みpreflight | strictと実書込みの変換を揃え、失敗をasset import前に検出。Linear/null/readbackを確認 |
-| P1・追加 | nested SyncObjectの偽差分 | 指定した子メンバーのみを再帰比較し、referenceと値を正規化。省略した既定値は無視、指定値のdriftは検知。initialFieldsへの逃避を不要にする |
-| P1・追加 | Slot fieldの所有判定 | 公開APIからSlot member IDを保持・inspectへ表示し、監査の所有集合へ含める。内部の回転／位置FieldDriveを内部参照と判定し、本当の外部参照は残す |
-| P1・継続 | 中断checkpoint復旧 | 作成時点から識別可能なprovider配置と、途中失敗／再接続の回帰。旧stateを根拠なくadoptしない |
-| P2・両テスト共通 | 階層／pivot保持 | 互換性を保つopt-in export。親子transformと可動中心を保持し、独自頂点rebaseを不要にする |
-| P2・継続 | PBR packing | 直結metallic／roughness画像を明示オプションでpackingし線形profileへ接続。任意node graph対応には広げない |
-| P2・両テスト共通 | bounds | ローカルmeshを参照して外形を計算。不明な場合はpivot由来／部分的であることを明示 |
-| P2・追加 | Slot vector入力 | JSON配列／objectと従来comma形式を共通化し、有限値・要素数を検査 |
-| P2・追加 | capture所有境界 | 実際の一時Slot親・IDとcleanup結果を結果に含める。親指定を増やす場合の座標変換は別途設計し、まず現状のRoot配下exact cleanupを可視化 |
-| P3・文書 | 動作例／画像保持 | Panner3DのtargetとRelativePositioner基準空間をReflectionで確認する手順、未使用packed画像の保持をスキルへ補足 |
+| P1 · continued | Nullable enum / write preflight | Align the conversion of strict and the actual write, and detect failures before asset import. Confirm Linear/null/readback |
+| P1 · added | False diffs in nested SyncObject | Recursively compare only the specified child members, and normalize references and values. Ignore omitted defaults, detect drift in specified values. Remove the need to fall back to initialFields |
+| P1 · added | Ownership determination for Slot fields | Keep Slot member IDs from the public API, show them in inspect, and include them in the audit's owned set. Classify internal rotation / position FieldDrives as internal references, and keep genuine external references |
+| P1 · continued | Recovery from interrupted checkpoints | Provider placement identifiable from the moment of creation, and regressions for mid-way failure / reconnection. Do not adopt old state without grounds |
+| P2 · common to both tests | Hierarchy / pivot preservation | Compatibility-preserving opt-in export. Preserve parent-child transforms and the centers of moving parts, removing the need for custom vertex rebasing |
+| P2 · continued | PBR packing | Pack directly connected metallic / roughness images with an explicit option and connect them to a linear profile. Do not extend to support arbitrary node graphs |
+| P2 · common to both tests | bounds | Compute the outline by referencing the local mesh. When unknown, state explicitly that it is pivot-derived / partial |
+| P2 · added | Slot vector input | Unify JSON array / object with the conventional comma format, and check for finite values and element count |
+| P2 · added | capture ownership boundary | Include the actual temporary Slot parent, its ID, and the cleanup result in the result. If parent specification is added, design the coordinate transformation separately; first make the current exact cleanup under Root visible |
+| P3 · docs | Behavior examples / image retention | Add to the skills a procedure for confirming Panner3D's target and RelativePositioner's reference space via Reflection, and the retention of unused packed images |
 
-実装順は書込みと再適用・監査の正しさを先行し、export改善とbounds、文書・配布を続ける。戦車計画の数値警告を設定可能にする案は引き続き将来候補で、今回は品質優先のスキル指示を維持する。完成船・戦車・時計塔の変更やFPS計測は行わない。実機mutationは専用の一時Slotで行い、再観測後に同一Slotだけを清掃する。NuGet公開は行わない。
+The implementation order puts correctness of writes, re-apply, and audit first, followed by export improvements and bounds, then docs and distribution. The tank plan's idea of making numeric warnings configurable remains a future candidate; this time we keep the quality-first skill instructions. We do not modify the finished ship, tank, or clock tower, nor measure FPS. Mutations on the real instance are performed in a dedicated temporary Slot, and only that same Slot is cleaned up after re-observation. No NuGet publishing is done.
 
-## 実装結果 — 0.1.0-preview.8
+## Implementation Results — 0.1.0-preview.8
 
-上表の項目を実装した。Nullable enumは公開`Field_Nullable_Enum`を使用し、strictの事前変換をadapter内の実書込みと共有。Slotの公開field IDをCoreの汎用member情報へ保持し、監査の内部所有集合へ含めた。nested SyncObjectは指定した子のみを再帰比較し、list内の入れ子も同じ規則で照合する。数値型表現の差を正規化し、dictionaryは余分な要素も差分として扱う。
+The items in the table above were implemented. Nullable enum uses the public `Field_Nullable_Enum`, and strict's pre-conversion is shared with the actual write inside the adapter. The public field IDs of Slot are kept in Core's generic member information and included in the audit's internal owned set. nested SyncObject recursively compares only the specified children, and nested entries inside lists are matched by the same rule. Differences in numeric type representation are normalized, and for dictionaries, extra elements are also treated as differences.
 
-providerの再識別は別の名前付きSlotを既定とし、旧出力は`--legacy-root-providers`で維持する。旧checkpointの曖昧性は勝手に解消せず、候補確認と旧stateの識別根拠が不足している旨を診断する。`--preserve-hierarchy`、`--pack-pbr`を追加し、任意shader graph／animation／shearの黙示変換は行わない。boundsは現在のローカルmeshファイルから計算し、取得不可時は精度を明示する。captureは親指定を追加せず、現行の一時Slotとcleanup結果を可視化した。
+Provider re-identification defaults to a separate named Slot, and the old output is kept with `--legacy-root-providers`. Ambiguity in old checkpoints is not resolved arbitrarily; instead, a diagnostic reports candidate confirmation and that the identification grounds for the old state are insufficient. `--preserve-hierarchy` and `--pack-pbr` were added, and no implicit conversion of arbitrary shader graphs / animation / shear is performed. bounds are computed from the current local mesh file, and precision is stated explicitly when they cannot be obtained. capture did not add parent specification, and makes the current temporary Slot and cleanup result visible.
 
-### 検証
+### Verification
 
-- ビルド警告0／エラー0、通常単体テスト185件成功。solutionのintegration9項目は通常実行ではopt-in guardにより実機処理を行わない。
-- Blender 5.2.1 LTSで14件成功。n-gon／画像回帰に加え、階層pivot・非一様scale・鏡映の法線／表裏、provider配置とlegacy配置、PBR中間値0.25とsmoothness 0.3、画像寸法不一致の明示失敗を確認。
-- port34409の専用一時Slotで実機テスト2件成功。Nullable enumのLinear／null／数値0の書込みreadback、不正enumのmutation前失敗、nested再applyの0更新、内部FieldDrive監査を確認。Blender最小propのimportと再apply0変更・0再import、640×480 captureとcleanup結果も検証し、画像を視認した。一時SlotはfinallyでID・名前を再観測して削除。
-- 完成時計塔を変更せず監査。以前externalだった内部FieldDrive5件が内部へ移り、internal31／external5。残る5件は共有shaderであり自動許可していない。Grabbableなし警告と保存再spawnの未検証は維持。
-- 完成時計塔の宣言＋ローカルmeshからboundsを再計算し、min[30.40,0,39.92]／max[40.24,16.18,49.05]、kind=geometry。test11がmeshから求めたrest外形と一致。
-- 戦車の編集用`artifacts/tank.blend`を`--preserve-hierarchy --pack-pbr`で直接export成功。26,032三角形・48,093頂点・6mesh・1材質・3画像を保ち、Linear packed providerと親子／pivotを生成。旧adapt_bundle.pyを使わない出力を開発側`artifacts/feedback/tank-native`に保存。
-- 時計塔の編集用blendも`--preserve-hierarchy`で直接exportし、126,522三角形・123,196頂点・5材質・10sectionsを維持。開発側`artifacts/feedback/clocktower-native`へ保存。両原本と完成世界コンテンツは変更していない。既存のnative動作追加まで自動変換したわけではない。
-- 名前付きproviderの作成途中3地点で中断と再接続を模擬し、同じstateで重複なしに収束。nested参照の同値no-opと実drift検知、真の外部Slot fieldの拒否、boundsが取得できない場合、JSON／commaのvectorを回帰検証。
-- 改訂した4スキルのquick_validate成功。品質優先・FPS対象外の方針を保持。
+- Build warnings 0 / errors 0, 185 regular unit tests passed. The solution's 9 integration items do not perform real-instance operations in regular runs due to the opt-in guard.
+- 14 passed on Blender 5.2.1 LTS. In addition to n-gon / image regressions, confirmed hierarchy pivot, normals / front and back faces under non-uniform scale and mirroring, provider placement and legacy placement, PBR intermediate value 0.25 and smoothness 0.3, and explicit failure on image dimension mismatch.
+- 2 real-instance tests passed in a dedicated temporary Slot on port34409. Confirmed write readback of Nullable enum Linear / null / numeric 0, pre-mutation failure for an invalid enum, 0 updates on nested re-apply, and the internal FieldDrive audit. Also verified import of a minimal Blender prop with re-apply giving 0 changes and 0 re-imports, plus a 640×480 capture and its cleanup result, and visually inspected the image. The temporary Slot was re-observed by ID and name in finally and then deleted.
+- Audited the finished clock tower without modifying it. 5 internal FieldDrives that were previously external moved to internal, giving internal31 / external5. The remaining 5 are shared shaders and are not automatically allowed. The no-Grabbable warning and the unverified save-and-respawn remain.
+- Recomputed bounds from the finished clock tower's declaration plus local mesh: min[30.40,0,39.92] / max[40.24,16.18,49.05], kind=geometry. Matches the rest outline that test11 derived from the mesh.
+- Directly exported the tank's editing `artifacts/tank.blend` with `--preserve-hierarchy --pack-pbr` successfully. Kept 26,032 triangles, 48,093 vertices, 6 meshes, 1 material, and 3 images, and generated a Linear packed provider and parent-child / pivot. Saved the output, which does not use the old adapt_bundle.py, to the development side's `artifacts/feedback/tank-native`.
+- Also directly exported the clock tower's editing blend with `--preserve-hierarchy`, keeping 126,522 triangles, 123,196 vertices, 5 materials, and 10 sections. Saved to the development side's `artifacts/feedback/clocktower-native`. Neither original nor the finished world content was modified. This does not mean that existing native behavior additions were also converted automatically.
+- Simulated interruption and reconnection at 3 points during named provider creation, converging with the same state without duplicates. Regression-tested equal-value no-op and real drift detection for nested references, rejection of genuine external Slot fields, the case where bounds cannot be obtained, and JSON / comma vectors.
+- quick_validate passed for the 4 revised skills. The quality-first, FPS-out-of-scope policy is kept.
 
-公開API根拠: [pinned enum wrappers](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/DataModel/Fields/Field_Enum.cs)、[pinned Slot model](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/DataModel/Slot.cs)。Link固有モデルはadapter内に留めている。
+Public API grounds: [pinned enum wrappers](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/DataModel/Fields/Field_Enum.cs), [pinned Slot model](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/DataModel/Slot.cs). Link-specific models are kept inside the adapter.

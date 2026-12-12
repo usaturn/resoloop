@@ -1,3 +1,5 @@
+[English](REFLECTION-EFFICIENCY.md)｜[日本語](REFLECTION-EFFICIENCY.ja.md)
+
 # Reflection efficiency
 
 Implemented and measured on 2026-09-25 against Resonite `2026.9.18.82`, ResoniteLink `0.13.1.0`, `ws://localhost:18831`. Baseline: commit `34a0f32`, published before these changes. Each invocation starts a separate Release CLI process.

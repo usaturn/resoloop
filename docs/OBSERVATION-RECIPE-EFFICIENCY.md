@@ -1,91 +1,93 @@
-# 観測の一括化とレシピ直接宣言の検証
+[English](OBSERVATION-RECIPE-EFFICIENCY.md)｜[日本語](OBSERVATION-RECIPE-EFFICIENCY.ja.md)
 
-2026-09-25。[前回測定](AUTHORING-EFFICIENCY.md)の改善後を今回の基準にし、追加改善を評価する。前回の元コミットとの比較ではない。
+# Verifying batched observation and direct recipe declarations
 
-## 原因と今回の変更
+2026-09-25. This round uses the improved state from the [previous measurement](AUTHORING-EFFICIENCY.md) as its baseline and evaluates further improvements. It is not a comparison with the original commit of the previous round.
 
-前回は標準出力bytesが54.3%減った一方、CLIが58→85回、総トークンが6.9%増えた。改善後には個別の`component inspect`が25回あり、また適用前に5件のキー・parameterエラーが発生した。`schema describe`とprovider scaffoldは使われなかった。小さい出力だけでは往復数や宣言生成の手戻りを減らせていなかった。これはログに現れた手順差であり、各要因のトークン寄与率を分離した推定ではない。
+## Cause and changes in this round
 
-今回実装したもの：
+In the previous round, stdout bytes fell by 54.3%, while CLI calls rose from 58 to 85 and total tokens increased by 6.9%. After that improvement there were still 25 individual `component inspect` calls, and 5 key/parameter errors occurred before apply. `schema describe` and the provider scaffold were not used. Small outputs alone had not reduced the number of round trips or the rework in generating declarations. This is a difference in procedure that appeared in the logs, not an estimate that separates the token contribution of each factor.
 
-- `observe '$member:KEY.FIELD' [...] --state STATE`：最大64指定を1回で取得。同じComponentは呼出し内で重複取得せず、値・型・member ID・参照先IDを保持する。欠落指定は失敗。通常のstable参照解決を再利用し、再接続時の曖昧性拒否を維持する。
-- `$recipe`直接宣言：export/includeやprototypeのコピー用helperを不要にし、`uix-<recipe>--<key>`で共有状態と操作部のキーを分離する。全必須引数・未知引数をまとめて検査する。形・色・素材・寸法・演出は追加しない。
-- 子ノードの展開をscope確定後の1回に整理。入れ子やrepeatの未確定parameterを先に展開しない。既存prototypeのキーとinclude形式は保持する。
-- build/uix/inspectスキルに、既知フィールドを確認フェーズごとにまとめる導線と、新規制作向け直接宣言を追加。
+Implemented in this round:
 
-既存manifestのキーを自動移行しない。`$recipe`の接頭辞は従来のprototypeと違うため、適用済み宣言の置換は計画した移行が必要。`observe`は異なるComponentを同一瞬間に取得する保証を持たず、64指定の上限はlist/nested member内部のサイズ制限ではない。
+- `observe '$member:KEY.FIELD' [...] --state STATE`: fetches up to 64 specifiers in one call. The same Component is not fetched twice within a call, and the value, type, member ID, and referenced ID are kept. A missing specifier fails. It reuses the normal stable reference resolution and keeps rejecting ambiguity on reconnect.
+- `$recipe` direct declarations: removes the need for export/include and helpers that copy prototypes, and separates the keys of shared state and the control part with `uix-<recipe>--<key>`. All required arguments and unknown arguments are checked together. No shape, color, material, dimensions, or effects are added.
+- Expansion of child nodes is consolidated into a single pass after the scope is fixed. Unresolved parameters in nesting or repeat are not expanded early. Existing prototype keys and the include format are preserved.
+- The build/uix/inspect skills gained guidance to batch known fields per verification phase, and direct declarations for new authoring.
 
-## 機能検証
+Keys in existing manifests are not migrated automatically. Because the `$recipe` prefix differs from the previous prototypes, replacing applied declarations requires a planned migration. `observe` does not guarantee that different Components are fetched at the same instant, and the limit of 64 specifiers is not a size limit inside list/nested members.
 
-- オフラインテスト278件成功。追加検証：値・参照先の保持、重複読取の排除、0書込、欠落member/上限/誤selector拒否、再接続、同名の状態/操作部、caller visualの保持、必須/未知引数、入れ子/repeat。
-- 更新したbuild/uix/inspectスキルのquick_validate成功。
-- 実環境：Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0。独立した`ResoLoop_Test_ObserveReplay_*`配下でReflection→diff→apply→比較→再apply→ID/name/parent検証→正確なroot削除→不在確認を実施。
-- 実環境再applyは9 Slots / 9 Components unchanged、create/update/deleteは0。試験rootと状態値を他の制作runから分離。
+## Functional verification
 
-## 固定操作の再現比較
+- 278 offline tests passed. Additional verification: preserving values and referenced targets, eliminating duplicate reads, 0 writes, rejecting missing members/over-limit/wrong selectors, reconnect, same-named state/control parts, preserving caller visuals, required/unknown arguments, nesting/repeat.
+- quick_validate passed for the updated build/uix/inspect skills.
+- Live environment: Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0. Under an isolated `ResoLoop_Test_ObserveReplay_*`, ran Reflection → diff → apply → compare → re-apply → ID/name/parent verification → exact root deletion → absence check.
+- The live re-apply reported 9 Slots / 9 Components unchanged, with 0 create/update/delete. The test root and state values were isolated from other authoring runs.
 
-同じ8個のValueField.Valueを、旧CLIの個別`component inspect`と新CLIの`observe`で取得した。3回実施し順序はAB、BA、AB。比較のたびに8値・型・kind・member ID・Component ID/typeが一致した。作成・Reflection・清掃は両条件の測定対象から除外。
+## Reproducible comparison of a fixed operation
 
-| 指標（3回合計） | 個別取得 | 一括取得 | 削減 |
+The same 8 ValueField.Value members were fetched with individual `component inspect` calls in the old CLI and with `observe` in the new CLI. This was done 3 times in the order AB, BA, AB. In every comparison, the 8 values, types, kinds, member IDs, and Component IDs/types matched. Creation, Reflection, and cleanup were excluded from measurement in both conditions.
+
+| Metric (total of 3 runs) | Individual fetch | Batched fetch | Reduction |
 | --- | ---: | ---: | ---: |
-| CLI呼出し | 24 | 3 | 87.5% |
-| CLI処理時間 | 30.008秒 | 4.872秒 | 83.8% |
-| 標準出力 | 10,386 bytes | 5,538 bytes | 46.7% |
+| CLI calls | 24 | 3 | 87.5% |
+| CLI processing time | 30.008 s | 4.872 s | 83.8% |
+| stdout | 10,386 bytes | 5,538 bytes | 46.7% |
 
-これは既知フィールドの取得工程だけの改善。モデルの思考・宣言作成・撮影等を含む総使用量の削減率には換算しない。実環境時間には負荷変動があり、固定的な性能保証ではない。
+This is an improvement in the step of fetching known fields only. It is not converted into a reduction rate for total usage including model reasoning, declaration writing, photo capture, and so on. Live-environment timings vary with load and are not a fixed performance guarantee.
 
-## 独立制作比較の条件
+## Conditions of the independent authoring comparison
 
-前回の改善後CLI/スキルをbaselineとして固定し、今回のCLI/スキルをoptimizedとして固定。gpt-6-astra / low、各2回、順序ABBA。課題は前回と同じ560×480の15度roll付きsettings panel、文字入力・toggle・二択・slider、可逆probe、編集値を保持した再apply、通常/変更後/背面の900×700写真と目視、正確な清掃。
+The previous round's improved CLI/skills were fixed as the baseline, and this round's CLI/skills were fixed as optimized. gpt-6-astra / low, 2 runs each, order ABBA. The task was the same as last time: a 560×480 settings panel with a 15-degree roll, with text input, toggle, two-way choice, and slider, a reversible probe, re-apply preserving edited values, 900×700 photos of the normal/modified/back views with visual inspection, and exact cleanup.
 
-各agentは自分の固定CLI・スキル・成果物だけを読み、全CLIを共通runnerで記録。親のビルド・配布・再現試験・集計は両条件から除外。モデル使用量はsessionの最終token_count、非キャッシュ入力はinput−cached。bytesからtokenやアカウント枠の消費率を推定しない。
+Each agent read only its own fixed CLI, skills, and outputs, and all CLI calls were recorded through a common runner. The parent's build, distribution, reproduction tests, and aggregation were excluded from both conditions. Model usage is the final token_count of the session, and non-cached input is input−cached. Tokens or the consumption rate of the account quota are not estimated from bytes.
 
-証跡はgit対象外の`artifacts/efficiency-round2/`にtask-template、各task/runner、CLIログ、manifest、画像、清掃、DLL hash、数値metadata抽出scriptを保存。固定操作の再現試験は`replay-99d5459a928547ba99b38a869dc6f1bf/`。実操作・複数ユーザー・保存再取出しは評価対象外。
+Evidence is stored in `artifacts/efficiency-round2/`, which is outside git: the task-template, each task/runner, CLI logs, manifests, images, cleanup, DLL hashes, and the numeric metadata extraction script. The reproduction test of the fixed operation is in `replay-99d5459a928547ba99b38a869dc6f1bf/`. Real user interaction, multiple users, and save/reload are outside the scope of this evaluation.
 
-## 独立制作比較の結果
+## Results of the independent authoring comparison
 
-4回すべて完成条件を満たした。親でも最終12画像を目視し、生のCLIログからprobe成功・再apply変更ゼロ・全撮影helper清掃・rootのID/name/parent一致・明示削除・不在を照合した。`verified-evidence.json`に機械照合結果を保存。
+All 4 runs met the completion criteria. The parent also visually inspected the final 12 images and checked, from the raw CLI logs, probe success, zero changes on re-apply, cleanup of all capture helpers, matching root ID/name/parent, explicit deletion, and absence. The machine-check results are stored in `verified-evidence.json`.
 
-| run | 非キャッシュ入力 | キャッシュ入力 | 出力 | CLI / 失敗 | 経過秒 |
+| run | Non-cached input | Cached input | Output | CLI / failures | Elapsed s |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 基準1 | 65,587 | 1,666,048 | 9,080 | 76 / 2 | 579.419 |
-| 新1 | 74,522 | 1,271,936 | 6,540 | 33 / 2 | 396.595 |
-| 新2 | 97,667 | 1,186,560 | 6,492 | 37 / 2 | 396.469 |
-| 基準2 | 64,294 | 1,467,776 | 6,916 | 66 / 3 | 413.275 |
+| Baseline 1 | 65,587 | 1,666,048 | 9,080 | 76 / 2 | 579.419 |
+| New 1 | 74,522 | 1,271,936 | 6,540 | 33 / 2 | 396.595 |
+| New 2 | 97,667 | 1,186,560 | 6,492 | 37 / 2 | 396.469 |
+| Baseline 2 | 64,294 | 1,467,776 | 6,916 | 66 / 3 | 413.275 |
 
-| 指標（各2回合計） | 基準 | 新 | 増減 |
+| Metric (total of 2 runs each) | Baseline | New | Change |
 | --- | ---: | ---: | ---: |
-| 総トークン（入力＋出力） | 3,279,701 | 2,643,717 | **19.4%減** |
-| 入力 | 3,263,705 | 2,630,685 | 19.4%減 |
-| キャッシュ入力 | 3,133,824 | 2,458,496 | 21.5%減 |
-| 非キャッシュ入力 | 129,881 | 172,189 | **32.6%増** |
-| 出力 | 15,996 | 13,032 | 18.5%減 |
-| CLI呼出し | 142 | 70 | **50.7%減** |
-| CLI処理時間 | 237.301秒 | 153.838秒 | 35.2%減 |
-| session経過時間 | 992.694秒 | 793.064秒 | **20.1%減** |
-| 標準出力bytes | 262,126 | 195,968 | 25.2%減 |
+| Total tokens (input + output) | 3,279,701 | 2,643,717 | **19.4% decrease** |
+| Input | 3,263,705 | 2,630,685 | 19.4% decrease |
+| Cached input | 3,133,824 | 2,458,496 | 21.5% decrease |
+| Non-cached input | 129,881 | 172,189 | **32.6% increase** |
+| Output | 15,996 | 13,032 | 18.5% decrease |
+| CLI calls | 142 | 70 | **50.7% decrease** |
+| CLI processing time | 237.301 s | 153.838 s | 35.2% decrease |
+| Session elapsed time | 992.694 s | 793.064 s | **20.1% decrease** |
+| stdout bytes | 262,126 | 195,968 | 25.2% decrease |
 
-CLI失敗は5→4、標準エラーbytesは1,665→1,344。外側のtool呼出しは51→43。推論出力はoutputの内訳であり重複加算していない。基準DLLは前回の改善後DLLとhash一致。新しい入力・キャッシュ条件の実測なので、過去runとの合算や都合のよいrunの除外はしていない。
+CLI failures went from 5 to 4, and stderr bytes from 1,665 to 1,344. Outer tool calls went from 51 to 43. Reasoning output is a breakdown of output and is not double-counted. The baseline DLL's hash matched the previous round's improved DLL. Because these are measurements under new input and cache conditions, they were not combined with past runs, and no inconvenient runs were excluded.
 
-## 解釈と残る負担
+## Interpretation and remaining burden
 
-基準の個別`component inspect`は42＋27＝69回、新版は両方0回で、各5回の`observe`にまとめられた。新版は両方10個の直接レシピを使用した。対象を小さく読むだけでなく、既知の確認を同じ呼出しにまとめる導線が実際に選ばれた。総トークンは1組目・2組目とも減ったが、各2回の小標本であり、機能単体の因果効果や一般的な削減率を確定するものではない。
+The baseline made 42 + 27 = 69 individual `component inspect` calls; the new version made 0 in both runs, consolidated into 5 `observe` calls each. Both new-version runs used 10 direct recipes. Beyond merely reading targets in small pieces, the path of batching known checks into the same call was actually chosen. Total tokens fell in both the first and second pairs, but this is a small sample of 2 runs each and does not establish the causal effect of the feature alone or a general reduction rate.
 
-非キャッシュ入力の増加を隠して「使用量枠が19.4%減った」とは扱わない。例えば3回目のモデル呼出しは、基準1が入力35,205 / cache29,696、新1が入力35,788 / cache16,128。入力サイズが近くてもcache量に差があり、非cache差はこの呼出しだけで14,151。新2にも16,148、16,361の非cache入力を持つ呼出しがあった。数値は`request-usage.json`に保存した。キャッシュの揺れの原因を特定したわけではなく、補正値や仮想削減率は作らない。
+The increase in non-cached input is not hidden to claim that "the usage quota dropped by 19.4%". For example, in the 3rd model call, Baseline 1 had input 35,205 / cache 29,696, while New 1 had input 35,788 / cache 16,128. Even with similar input sizes the cache amounts differed, and the non-cache difference in this call alone was 14,151. New 2 also had calls with 16,148 and 16,361 non-cached input. The numbers are stored in `request-usage.json`. The cause of the cache fluctuation has not been identified, and no correction values or hypothetical reduction rates are produced.
 
-最初のモデル入力は約28,800 tokensあり、その後は履歴が増える。したがってCLI返却bytesと総入力は比例しない。今回の往復削減は総入力に効いていると考えられるが、各要因の寄与率は分離していない。
+The first model input was about 28,800 tokens, and the history grows after that. Therefore CLI response bytes and total input are not proportional. The reduction in round trips this time is considered to affect total input, but the contribution of each factor has not been separated.
 
-手書きCanvas等のSlot/Componentキー衝突は全条件に残り、レシピ外の宣言を安全に生成する負担は消えていない。新1はPowerShellの`R` aliasによる不正な子要素とCanvasキー、 新2はCanvasキーの修正・再生成で手戻りが発生。基準1もalias/自動変数とキー衝突、基準2はURL指定漏れとCanvasキー修正で失敗した。レシピの名前分けは任意の手書き宣言や生成スクリプトの誤りを修復しない。
+Slot/Component key collisions in hand-written Canvas and similar remained in all conditions, and the burden of safely generating declarations outside recipes has not gone away. New 1 had rework from invalid child elements caused by PowerShell's `R` alias and from Canvas keys, and New 2 from fixing and regenerating Canvas keys. Baseline 1 also failed on aliases/automatic variables and key collisions, and Baseline 2 on a missing URL and Canvas key fixes. The naming separation of recipes does not repair errors in arbitrary hand-written declarations or generation scripts.
 
-計測runnerがConsoleへ直接出力するため、PowerShell pipelineで結果を受けようとした基準1と新2に追加の手戻りがあった。新2は一度変更したtextをfinallyで復元してから再試行した。この計測環境の負担をCLI改善の効果と混同しない。次回の実験ではrunnerのpipeline対応を事前検証するのが望ましいが、今回は開始後に条件を変更せず、失敗を含む全量を残した。
+Because the measurement runner writes directly to the Console, Baseline 1 and New 2, which tried to receive results through a PowerShell pipeline, had extra rework. New 2 restored text it had changed once in a finally block before retrying. This burden of the measurement environment is not to be confused with the effect of the CLI improvements. In the next experiment it would be desirable to verify the runner's pipeline support in advance, but this time the conditions were not changed after the start, and the full data including failures was kept.
 
-## 完成・清掃の照合
+## Checking completion and cleanup
 
-| run | Slots / Components | 再apply変更 | 試験root | 削除後不在 |
+| run | Slots / Components | Re-apply changes | Test root | Absent after deletion |
 | --- | --- | ---: | --- | --- |
-| 基準1 | 26 / 54 | 0 | Reso_BE5E | 確認 |
-| 新1 | 28 / 57 | 0 | Reso_C493 | 確認 |
-| 新2 | 24 / 54 | 0 | Reso_CB22 | 確認 |
-| 基準2 | 29 / 59 | 0 | Reso_D143 | 確認 |
+| Baseline 1 | 26 / 54 | 0 | Reso_BE5E | Confirmed |
+| New 1 | 28 / 57 | 0 | Reso_C493 | Confirmed |
+| New 2 | 24 / 54 | 0 | Reso_CB22 | Confirmed |
+| Baseline 2 | 29 / 59 | 0 | Reso_D143 | Confirmed |
 
-上記IDは当該sessionの証跡のみで再利用不可。内部階層・意匠には自由があるためSlot数は一致しない。全条件で同じ機能・最低限の検証範囲を課した。実操作・複数ユーザー・保存再取出しの成功は主張しない。
+The IDs above are evidence of that session only and cannot be reused. Internal hierarchy and design were left free, so Slot counts do not match. The same functionality and minimum verification scope were required in all conditions. Success with real user interaction, multiple users, or save/reload is not claimed.

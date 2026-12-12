@@ -1,268 +1,270 @@
+[English](ROADMAP.md)｜[日本語](ROADMAP.ja.md)
+
 # resoloop development roadmap
 
-このロードマップは、小さな家ワールドとブロック崩しを `resoloop apply` / Flux deployで実際に構築した結果を基準にしています。優先順位は、差分の収束、安全に再実行できること、結果を自動検証できること、反復時の観測量、表現力の順です。
+This roadmap is based on the results of actually building a small house world and a breakout game with `resoloop apply` / Flux deploy. Priorities, in order: convergence of diffs, safe re-execution, automatic verification of results, the amount of observation needed per iteration, and expressiveness.
 
-## 2026-09-14 UIXテスト13の改善計画
+## 2026-09-14 UIX test 13 improvement plan
 
-詳細と証拠は [UIX-FEEDBACK.md](UIX-FEEDBACK.md) を参照。スキル配布とP0修正、以下のP1基盤をsource treeへ実装した。パッケージ公開は未実施。
+See [UIX-FEEDBACK.md](UIX-FEEDBACK.md) for details and evidence. Skill distribution, the P0 fixes, and the P1 foundations below have been implemented in the source tree. The package has not been published yet.
 
-- [x] UIX専用スキルに、保存単位の共有Assets、LayoutElement / UseZeroMetrics、ContentSizeFitter、IgnoreLayout、押下とLayoutの分離、入力・状態保持、スクロール端の検証を収録する。referencesも配布・hash同期する。
-- [x] 新旧Component keyの再利用とpruneの衝突を最小fixtureで再現し、IDの二重割当・現役ID削除をmutation前に防ぐ。
-- [x] Imageの親変更後の描画消失を専用live fixtureで再現し、親RectTransform/Layoutの準備後に移動するapply順序へ修正する。ID維持・再apply0・中断再開を確認する。
-- [x] 一つのownershipでincludeを使えるよう、展開JSON node数の明示上限設定・境界検査・時間/割当量計測を追加する。
-- [x] boundedな`uix audit`と、複数fieldの退避・復元を行う`set-members` probe、共有Assets/幅/長文/スクロール末尾のliveサンプルを追加する。
-- [ ] Text/Maskを含む階層移行、入力・選択状態の保持、実クリック・キーボードを含む代表controlの検証を拡充する。
-- [ ] 複数apply manifestの依存state＋exported stable keyによる共有provider参照を追加する。
-- [ ] 部品の依存抽出、区切り文字を含むSlot名、フォント取り込みを改善し、単体保存と複数ユーザーの確認へ進む。
+- [x] Add to the UIX-specific skill: shared Assets per save unit, LayoutElement / UseZeroMetrics, ContentSizeFitter, IgnoreLayout, separating press handling from Layout, input and state retention, and scroll-edge verification. The references are also distributed and hash-synced.
+- [x] Reproduce the conflict between reusing old/new Component keys and prune with a minimal fixture, and prevent double ID assignment and deletion of in-use IDs before mutation.
+- [x] Reproduce the loss of Image rendering after a parent change with a dedicated live fixture, and fix the apply order so the move happens after the parent RectTransform/Layout is ready. Confirm ID retention, a re-apply with 0 changes, and resume after interruption.
+- [x] Add an explicit upper-limit setting for the expanded JSON node count, boundary checks, and time/allocation measurement so that include can be used within a single ownership.
+- [x] Add a bounded `uix audit`, a `set-members` probe that saves and restores multiple fields, and live samples for shared Assets, width, long text, and scroll end.
+- [ ] Expand verification of hierarchy migrations involving Text/Mask, retention of input and selection state, and representative controls including real clicks and keyboard input.
+- [ ] Add shared provider references via dependency state across multiple apply manifests plus exported stable keys.
+- [ ] Improve dependency extraction for parts, Slot names containing delimiter characters, and font import, then move on to standalone saving and multi-user verification.
 
-## 2026-09-06 シューティングレンジ制作フィードバック
+## 2026-09-06 Shooting range production feedback
 
-- [x] Flux bindingで`int` / `int32` / `System.Int32`、`bool` / `System.Boolean`などのscalar aliasを同値として扱う。
-- [x] CLIで明示した`--state`をcurrent directory基準、manifest内の`worldState`をmanifest基準で解決する。
-- [x] live接続前にmanifest JSON、source、dependency、port、binding coverageを検査する`flux validate-manifest`を追加する。
-- [x] applyのchildren Slot wrapperとComponent reference fieldsについて、誤ったJSON shapeへ文脈固有のsuggestionを返す。
-- [x] test結果へ`verified` / `partial` / `failed`を追加し、structural-onlyを`partial`として明示する。
-- [x] equipable Primary-action toolではRawDataTool、TipReference、左右GripPose、実機smoke checkを優先するskillへ更新する。
-- [x] 多数の同型弾・標的・effectはtemplate-local Fluxを最小化し、名前空間付きDynamicVariableと単一controller moduleでbounded pool全体を制御するskillとexampleを追加する。
-- [x] 装備によるruntime parent移動後も、再接続時に管理Slotを一意に再解決できる`runtimeRelocatable` policyを追加する。world-wide fallbackは同名かつ管理Component証拠が一意な場合だけ採用し、移動中のplan/applyはmutation前に停止する。
-- [x] `tool audit`でRawDataTool.TipReference、左右HandSide、GripPose local Z+とmuzzle方向の内積を比較する。
-- [x] engine標準shader/font/materialなど意図した外部依存を、生のsession IDではなく監査結果の安定した`Component:MemberPath` roleで明示許可できるportable item auditを追加する。
-- [x] `RangeLoopInt`がbuild成功後にruntime load失敗した実測ペア（Resonite 2026.9.2.1275 / Flux-SDK 1.9.0+e674...）を最小fixtureで固定し、manifest deploy前のversion付きpreflightへ反映する。他versionへは推測で拡張しない。
+- [x] Treat scalar aliases such as `int` / `int32` / `System.Int32` and `bool` / `System.Boolean` as equivalent in Flux bindings.
+- [x] Resolve a `--state` given explicitly on the CLI relative to the current directory, and `worldState` inside a manifest relative to the manifest.
+- [x] Add `flux validate-manifest`, which checks the manifest JSON, sources, dependencies, ports, and binding coverage before a live connection.
+- [x] Return context-specific suggestions for wrong JSON shapes in apply's children Slot wrapper and Component reference fields.
+- [x] Add `verified` / `partial` / `failed` to test results, and mark structural-only explicitly as `partial`.
+- [x] Update the skill so that, for equipable Primary-action tools, RawDataTool, TipReference, left/right GripPose, and on-device smoke checks take priority.
+- [x] Add a skill and example that, for many same-type bullets, targets, and effects, minimize template-local Flux and control the whole bounded pool with namespaced DynamicVariables and a single controller module.
+- [x] Add a `runtimeRelocatable` policy that lets managed Slots be uniquely re-resolved on reconnect even after a runtime parent move caused by equipping. A world-wide fallback is used only when the name matches and the managed Component evidence is unique, and plan/apply during a move stop before mutation.
+- [x] In `tool audit`, compare RawDataTool.TipReference, left/right HandSide, and the dot product of GripPose local Z+ and the muzzle direction.
+- [x] Add a portable item audit that lets intended external dependencies, such as engine-standard shaders/fonts/materials, be explicitly allowed by stable `Component:MemberPath` roles from the audit result rather than by raw session IDs.
+- [x] Pin with a minimal fixture the measured pair in which `RangeLoopInt` failed at runtime load after a successful build (Resonite 2026.9.2.1275 / Flux-SDK 1.9.0+e674...), and reflect it in a versioned preflight before manifest deploy. Do not extend it to other versions by guesswork.
 
-## 2026-08-31 実アイテム開発フィードバックの改善計画
+## 2026-08-31 Improvement plan from real item development feedback
 
-インスタントカメラ、テレポーターガン、チーム分けUIXパネルを、インストール済みのresoloop skillだけを使って実際に構築・修正した結果を反映する。3事例の合計は約194分、993 command、136 failureだった。主な探索先はComponent/Member/SyncMethod、Flux node、interface型global binding、宣言値の表現、再接続後のstable Component、UIX固有の描画制約だった。
+Reflects the results of actually building and fixing an instant camera, a teleporter gun, and a team-assignment UIX panel using only the installed resoloop skills. The three cases took about 194 minutes in total, with 993 commands and 136 failures. The main areas explored were Component/Member/SyncMethod, Flux nodes, interface-typed global bindings, the representation of declared values, stable Components after reconnect, and UIX-specific rendering constraints.
 
-### P0: 宣言値とinteractionの確実な収束
+### P0: Reliable convergence of declared values and interactions
 
-- [x] vector、quaternion、color/colorX、nullable、nested valueを型付きcanonical JSONへ正規化し、strict validation、write、diff、testで同じ比較規則を使う。互換入力として配列、object、従来のcomma stringを扱い、2回目applyをmutation 0・update候補0へ収束させる。
-- [x] malformedまたは未対応値をmutation前に検出し、`VALUE_CONVERSION_FAILED`へtarget typeと受理例を含める。
-- [x] `tests[].assertions`欠落をNullReferenceExceptionにせず、`APPLY_TEST_ASSERTIONS_MISSING`として報告する。
-- [x] `$component:key`自体の存在assertion、子Slot数・実行前後の増分・Component型filterを持つassertionを追加する。
-- [x] method probeの`arguments`をschema、example、helpへ明記し、未知propertyには近い正式名をsuggestする。
-- [ ] **上流API待ち:** public SyncMethodを対象にしたWorldDelegate bindingを宣言・diff・apply・再読取できるようにする。
-- [ ] **上流API待ち:** `dynamic-impulse` probeを、一度限り・`safe: true`・`--probe --yes`・optional value/reference payload付きで追加する。
+- [x] Normalize vector, quaternion, color/colorX, nullable, and nested values into typed canonical JSON, and use the same comparison rules in strict validation, write, diff, and test. Accept arrays, objects, and the legacy comma string as compatible input, and make the second apply converge to 0 mutations and 0 update candidates.
+- [x] Detect malformed or unsupported values before mutation, and include the target type and accepted examples in `VALUE_CONVERSION_FAILED`.
+- [x] Report a missing `tests[].assertions` as `APPLY_TEST_ASSERTIONS_MISSING` instead of a NullReferenceException.
+- [x] Add an existence assertion for `$component:key` itself, and assertions with child Slot count, the before/after increment, and a Component type filter.
+- [x] Document the method probe's `arguments` in the schema, examples, and help, and suggest the closest official name for unknown properties.
+- [ ] **Waiting on upstream API:** Make WorldDelegate bindings targeting public SyncMethods declarable, diffable, appliable, and re-readable.
+- [ ] **Waiting on upstream API:** Add a `dynamic-impulse` probe that fires once, with `safe: true`, `--probe --yes`, and an optional value/reference payload.
 
-ResoniteLink 0.13.1の`ComponentDefinition` / update modelはUIX Buttonの`Pressed`などの`SyncDelegate` memberを公開しないため、WorldDelegateのtarget methodを検証済みmemberとして読み書きできない。また、`DynamicImpulseHelper.TriggerDynamicImpulse`と`CallInput.Trigger`はCLR上ではpublicでもResoniteLinkから呼べる`SyncMethodDefinition`として公開されず、汎用event送信APIも存在しない。したがって、現行の公開APIだけでは安全な宣言・差分・再読取・一度限りの発火を構成できない。raw message、非公開member名、decompile由来の呼出しを実装へ持ち込まず、ResoniteLinkがSyncDelegate更新、汎用event、または該当triggerのcallable SyncMethodを公開した時点で再開する。
+ResoniteLink 0.13.1's `ComponentDefinition` / update model does not expose `SyncDelegate` members such as UIX Button's `Pressed`, so a WorldDelegate's target method cannot be read or written as a verified member. In addition, `DynamicImpulseHelper.TriggerDynamicImpulse` and `CallInput.Trigger` are public in the CLR but are not exposed as `SyncMethodDefinition`s callable from ResoniteLink, and there is no general-purpose event-sending API. Therefore, safe declaration, diff, re-read, and one-shot firing cannot be built with the current public API alone. We will not bring raw messages, non-public member names, or decompile-derived calls into the implementation, and will resume when ResoniteLink exposes SyncDelegate updates, general-purpose events, or a callable SyncMethod for the relevant trigger.
 
-### P0: stable identity、relocation、runtime state
+### P0: stable identity, relocation, runtime state
 
-- [x] stable Slotの親変更を`relocate`としてplanへ表示する。pinned upstreamでParent更新を検証し、直接reparent可能ならIDを維持する。不可ならcreate、managed reference/Flux再配線、旧対象削除をcheckpoint付きで実施する。
-- [x] stable Componentを別Slotへ移した場合を`recreate-and-rebind`として扱い、旧Componentをstateから失う前に参照更新と削除を完了する。
-- [x] relocation時にlocal transformとworld transformのどちらを維持するかを`relocationTransform`で宣言し、planへ表示する。`world`はRootからの旧Slot／新親matrixを使ってlocal transformを再計算し、2回目applyでも保持する。
-- [x] Componentへ`initialFields`を追加し、新規作成時だけ初期値を設定する。adopt、再apply、既存runtime dataへは再適用しない。
-- [x] session変更後のComponent再解決へmanaged reference topologyを加える。component index、管理member、optional `identityFields`と組み合わせ、複数候補が残る場合は誤接続せず`STABLE_COMPONENT_AMBIGUOUS`を返す。
-- [x] apply/test/inspect/component primitiveが共通のstable selector構文を利用し、CLI primitiveは`--state`から`$slot:key`、`$component:key`を現在のIDへ再解決する。
+- [x] Show a parent change of a stable Slot in the plan as `relocate`. Verify Parent updates against the pinned upstream, and keep the ID if a direct reparent is possible. If not, perform create, managed reference/Flux rewiring, and deletion of the old target with checkpoints.
+- [x] Treat moving a stable Component to another Slot as `recreate-and-rebind`, and finish reference updates and deletion before the old Component is lost from state.
+- [x] Declare with `relocationTransform` whether to preserve the local transform or the world transform on relocation, and show it in the plan. `world` recomputes the local transform using the old Slot / new parent matrices from Root, and preserves it on the second apply as well.
+- [x] Add `initialFields` to Components to set initial values only on new creation. They are not re-applied on adopt, re-apply, or to existing runtime data.
+- [x] Add managed reference topology to Component re-resolution after a session change. Combine it with the component index, managed members, and optional `identityFields`, and when multiple candidates remain, return `STABLE_COMPONENT_AMBIGUOUS` instead of connecting to the wrong one.
+- [x] Have apply/test/inspect/component primitives use a common stable selector syntax, and have CLI primitives re-resolve `$slot:key` and `$component:key` to current IDs from `--state`.
 
 ### P0: portable item closure
 
-- [x] Grabbable付き保存rootについて、subtree内Component、Flux module、Flux bindings、runtime targetの参照閉包を検査する`item audit`を追加する。
-- [x] 外部参照をrequired world element、addressable asset、runtime context、明示許可へ分類し、保存後に切れる参照だけをactionable errorにする。
-- [x] Flux module自身またはbinding targetがportable root外にある場合、deploy/verify前に警告またはstrict errorを返す。
-- [x] テレポーターガンfixtureで、外側のMain/Runtimeを不合格、Grabbable配下へ移した状態を合格とする。
+- [x] Add `item audit`, which checks the reference closure of Components, Flux modules, Flux bindings, and runtime targets within the subtree for a saved root with Grabbable.
+- [x] Classify external references into required world elements, addressable assets, runtime context, and explicit allowances, and make only references that break after saving into actionable errors.
+- [x] When a Flux module itself or a binding target is outside the portable root, return a warning or strict error before deploy/verify.
+- [x] In the teleporter gun fixture, fail the state with Main/Runtime outside, and pass the state where they are moved under Grabbable.
 
-### P0: Flux discoveryとdeploy preflight
+### P0: Flux discovery and deploy preflight
 
-- [x] pinned Flux-SDKの公開metadataからnode名、category、generic、input、outputを索引化する`flux node search/describe`を追加する。compilerは再実装しない。
-- [x] node catalogをFlux-SDK/library identityごとにcacheし、同名nodeはfull runtime identityで保持してduplicate keyを回避する。
-- [x] 非空sourceが0 nodeへ最適化された場合は`FLUX_EMPTY_MODULE`とentrypoint保持のsuggestionを返す。
-- [x] source headerで宣言したmodule input/output型と解決済みworld target型をdeploy前に照合する。未結線、型不一致、書き込み不能driveを構造化エラーにする。
-- [x] Flux-SDK 1.9.0のinterface型global input既知問題をdeploy前に検出し、element input＋module内global化またはDynamic Impulse bridgeをsuggestして非原子的失敗を避ける。
+- [x] Add `flux node search/describe`, which indexes node names, categories, generics, inputs, and outputs from the pinned Flux-SDK's public metadata. The compiler is not reimplemented.
+- [x] Cache the node catalog per Flux-SDK/library identity, and keep same-named nodes by full runtime identity to avoid duplicate keys.
+- [x] When a non-empty source is optimized to 0 nodes, return `FLUX_EMPTY_MODULE` with a suggestion to keep an entrypoint.
+- [x] Check module input/output types declared in the source header against resolved world target types before deploy. Make unconnected ports, type mismatches, and non-writable drives into structured errors.
+- [x] Detect the known Flux-SDK 1.9.0 issue with interface-typed global inputs before deploy, and suggest an element input plus globalizing within the module, or a Dynamic Impulse bridge, to avoid failures that leave a partial state.
 
-### P1: scene/UIX/item lintとverification coverage
+### P1: scene/UIX/item lint and verification coverage
 
-- [x] `uix audit`で`UIX_GRAPHIC_CONFLICT`として有効なImage/Textの同一Slot配置を検出する。
-- [ ] world-space UIXの最背面Imageについて、UI Unlitの`ZWrite=On`、`OffsetFactor=1`、`OffsetUnits=100`を検査する。
-- [ ] runtime driver、DynamicVariable、Flux outputが更新するfieldを通常`fields`でも管理している場合に警告する。
-- [ ] redundant double-sided、coplanar renderer、interaction collider遮蔽、zero-size/unreferenced collider、InteractiveCameraのlocal Z+遮蔽をlintする。
-- [ ] `rotationEuler`をQuaternionの代替入力として追加し、GripPoseの左右を個別確認するworkflowをskillへ追加する。
-- [ ] schema、convergence、reference wiring、runtime interaction、visual、portability、runtime state preservationを別々のcoverageとして返し、総合状態を`verified` / `partial` / `failed`で表す。
-- [ ] runtime clone/templateの変更が既存instanceへ自動伝播しないことを検出・説明し、data-preserving migrationを将来の専用workflowとして設計する。
+- [x] Detect active Image/Text placed on the same Slot as `UIX_GRAPHIC_CONFLICT` in `uix audit`.
+- [ ] For the rearmost Image in world-space UIX, check UI Unlit's `ZWrite=On`, `OffsetFactor=1`, and `OffsetUnits=100`.
+- [ ] Warn when a field updated by a runtime driver, DynamicVariable, or Flux output is also managed in the normal `fields`.
+- [ ] Lint redundant double-sided, coplanar renderers, interaction collider occlusion, zero-size/unreferenced colliders, and InteractiveCamera local Z+ occlusion.
+- [ ] Add `rotationEuler` as an alternative input to Quaternion, and add a workflow to the skill for checking the left and right GripPose individually.
+- [ ] Return schema, convergence, reference wiring, runtime interaction, visual, portability, and runtime state preservation as separate coverage, and express the overall status as `verified` / `partial` / `failed`.
+- [ ] Detect and explain that changes to runtime clones/templates do not automatically propagate to existing instances, and design data-preserving migration as a future dedicated workflow.
 
-### Skills、fixture、完了条件
+### Skills, fixtures, completion criteria
 
-- [x] `resonite-build`へcamera Z+、single/double sided、UIX Graphic分離、world-space背景material、Grabbable保存境界、GripPose、`initialFields`、runtime clone migrationを追加する。
-- [x] `resonite-flux`へ0-node、interface global、element input＋module内global化、Dynamic Impulse bridge、portable root内module配置を追加する。
-- [x] bundled skillの配布hashをlockし、未編集の旧skillだけを安全に更新する`skills sync --check/--update`を追加する。利用者編集またはlockのない未知内容は`SKILL_SYNC_CONFLICT`として全更新前に保護する。
-- [x] 3事例から、壊れた版と修正版の最小offline fixtureを作る。camera quaternion、teleporter closure、UIX interface global/element bindingを機械判定する。
-- [x] live testは一意な`ResoLoop_Test_*`だけを作り、exact IDをfinallyでcleanupする。Rootや既存contentを変更しない。
-- [x] **現行APIでのP0完了条件:** teleporter itemのclosure、再接続後のstable解決、runtime data保持、3事例のoffline fixture、apply／deploy fixtureの2回目mutation 0を確認する。
-- [ ] **上流API解除後の追加完了条件:** cameraの実ボタン撮影とUIX Dynamic Impulseをruntime interactionとして確認する。それまではstructural-only coverageとして総合結果から区別する。
+- [x] Add camera Z+, single/double sided, UIX Graphic separation, world-space background material, the Grabbable save boundary, GripPose, `initialFields`, and runtime clone migration to `resonite-build`.
+- [x] Add 0-node, interface global, element input plus globalizing within the module, Dynamic Impulse bridge, and module placement inside the portable root to `resonite-flux`.
+- [x] Lock the distribution hash of bundled skills, and add `skills sync --check/--update`, which safely updates only unedited old skills. User-edited content or unknown content without a lock is protected as `SKILL_SYNC_CONFLICT` before any update.
+- [x] Build minimal offline fixtures of the broken and fixed versions from the three cases. Machine-check the camera quaternion, teleporter closure, and UIX interface global/element binding.
+- [x] Live tests create only unique `ResoLoop_Test_*` and clean up the exact IDs in finally. They do not change Root or existing content.
+- [x] **P0 completion criteria with the current API:** Confirm teleporter item closure, stable resolution after reconnect, runtime data retention, offline fixtures for the three cases, and 0 mutations on the second run of the apply/deploy fixtures.
+- [ ] **Additional completion criteria after the upstream API is unblocked:** Confirm camera capture via the real button and UIX Dynamic Impulse as runtime interactions. Until then, distinguish them from the overall result as structural-only coverage.
 
-2026-08-31実装結果: offline unit 87件とintegration harness 5件が成功し、`localhost:22599`でもlive integration 5件が成功した。一意なテストrootでSlot Parent更新時のID維持、所有rootのrelocationと旧子prune、apply 2回目mutation 0、strict item auditを確認した。Flux-SDK 1.9.0の`froox-docs --json`が同名`ToLower`で例外になることも再現し、通常metadata parserで回避した。未完了のinteraction 2項目は、ResoniteLink 0.13.1がUIX `SyncDelegate`をdefinition/updateへ公開せず、Dynamic Impulse helperと`CallInput.Trigger`も呼び出し可能なSyncMethodに公開しないためである。raw protocolを推測せず、現状はstructural-onlyとしてskillsとKnown limitationsへ明記した。
+2026-08-31 implementation results: 87 offline unit tests and 5 integration harness tests passed, and 5 live integration tests also passed on `localhost:22599`. On a unique test root, we confirmed ID retention on Slot Parent updates, relocation of an owned root and pruning of old children, 0 mutations on the second apply, and strict item audit. We also reproduced Flux-SDK 1.9.0's `froox-docs --json` throwing an exception on the same-named `ToLower`, and worked around it with the normal metadata parser. The two incomplete interaction items remain because ResoniteLink 0.13.1 does not expose UIX `SyncDelegate` in definition/update, and does not expose the Dynamic Impulse helper or `CallInput.Trigger` as callable SyncMethods. Without guessing at the raw protocol, we documented the current state as structural-only in the skills and Known limitations.
 
-2026-09-02実装結果: 現行公開APIで進行可能なP0を完了した。offline unit 105件とintegration harness 5件が成功し、`localhost:21876`のResonite 2026.9.1.1216 / ResoniteLink 0.13.1.0でもlive integration 5件が成功した。実機ではworld transformを維持するownership root relocation、旧子prune、stable Slot/Component selector、2回目apply mutation 0を確認した。残る未完了チェックは上流API待ちのWorldDelegate、Dynamic Impulse、`CallInput.Trigger`、Flux-SDKの`IButton global`、camera実ボタン撮影、UIX runtime impulseだけである。
+2026-09-02 implementation results: Completed the P0 items that can proceed with the current public API. 105 offline unit tests and 5 integration harness tests passed, and 5 live integration tests also passed on Resonite 2026.9.1.1216 / ResoniteLink 0.13.1.0 at `localhost:21876`. On a real instance, we confirmed ownership root relocation preserving the world transform, pruning of old children, stable Slot/Component selectors, and 0 mutations on the second apply. The only remaining incomplete checks are those waiting on upstream APIs: WorldDelegate, Dynamic Impulse, `CallInput.Trigger`, Flux-SDK's `IButton global`, camera capture via the real button, and UIX runtime impulse.
 
-## 2026-08-28 ブロック崩しフィードバックの改善計画
+## 2026-08-28 Improvement plan from breakout feedback
 
-### 今回実装
+### Implemented this time
 
-- [x] SyncObjectを要素に持つListを子member込みの構造値へ正規化し、宣言値と一致する場合に差分を収束させる。実worldの `Slider.SnapPositions` で偽差分が消えることを確認した。
-- [x] plan/diffのJSONに `changes` を常設し、`--changes-only`、`--creates-only`、`--deletes-only`、`--summary` を追加する。
-- [x] `find --under` / `--direct-children` / `--exclude-reference-only` と、`inspect --component` / `--member` / `--components-only` を追加する。
-- [x] Flux-SDKの位置付き診断を配列化し、stdout/stderr channel、parse/type/cascade分類、`primaryDiagnostics` を返す。
-- [x] statusのIDを `connectionId` として返し、安定world identityではないことを明示する。
-- [x] assembly付きopen genericからclosed generic名を作る `type specialize` と、事故に関係するサブコマンドhelpを追加する。
+- [x] Normalize Lists whose elements are SyncObjects into structured values including child members, so diffs converge when they match the declared values. Confirmed that the false diff disappears for `Slider.SnapPositions` in a real world.
+- [x] Always include `changes` in plan/diff JSON, and add `--changes-only`, `--creates-only`, `--deletes-only`, and `--summary`.
+- [x] Add `find --under` / `--direct-children` / `--exclude-reference-only` and `inspect --component` / `--member` / `--components-only`.
+- [x] Turn Flux-SDK's positioned diagnostics into an array, and return the stdout/stderr channel, parse/type/cascade classification, and `primaryDiagnostics`.
+- [x] Return the ID from status as `connectionId`, and make explicit that it is not a stable world identity.
+- [x] Add `type specialize`, which builds a closed generic name from an assembly-qualified open generic, and help for the subcommands involved in the incidents.
 
-### 次期P0の進捗
+### Progress on the next P0
 
 Flux manifest binding:
 
-- [x] pinned Flux-SDK 1.9.0の公開 `DeployTarget.InputMap` / `OutputMap` と生成Slot・Component構造を確認する。
-- [x] moduleの `in` / `out` 名を `source` / `drive` として宣言し、`$slot:key`、`$component:key`、`$member:key.MemberName`へ接続するmanifest schemaを追加する。global/elementの生成方式はProtoGraph宣言に従う。
-- [x] world stateのkey・path・type ordinalから接続先IDを再解決し、Flux-SDKのInputMap/OutputMapへ渡す。解決先IDが変わった場合もhashを更新して再deployする。
-- [x] 未解決binding、manifestと解決結果の不一致、member以外を対象にしたdriveをdeploy前の構造化エラーとして拒否する。
-- [x] オフライン契約テストに加え、専用 `ResoLoop_Test*` live fixtureで `Slot element` の正常deployとglobal referenceのtarget配線を確認する。
-- [ ] **上流API待ち:** Flux-SDK 1.9.0が `IButton global` の参照配線後に返す `Invalid component type` を解消し、PhysicalButtonへのglobal bindingをmodule全体の成功として完走させる。現状は公開SDK内で生成されるglobal参照ComponentがResonite側の型検証に失敗し、resoloopから生成型を差し替える公開拡張点がない。`PhysicalButton element`として受けてmodule内でglobal化するpreflight済み回避策を維持する。
-- [x] Flux入出力の宣言型とworld targetの型互換性、未結線状態をdeploy前に検証して構造化エラーにする。deploy後はmoduleとbinding targetを再観測して検証する。
+- [x] Confirm the public `DeployTarget.InputMap` / `OutputMap` of pinned Flux-SDK 1.9.0 and the structure of the generated Slots and Components.
+- [x] Add a manifest schema that declares a module's `in` / `out` names as `source` / `drive` and connects them to `$slot:key`, `$component:key`, and `$member:key.MemberName`. The global/element generation method follows the ProtoGraph declaration.
+- [x] Re-resolve connection target IDs from the world state's key, path, and type ordinal, and pass them to Flux-SDK's InputMap/OutputMap. When a resolved ID changes, update the hash and redeploy.
+- [x] Reject unresolved bindings, mismatches between the manifest and the resolution result, and drives targeting something other than a member as structured errors before deploy.
+- [x] In addition to offline contract tests, confirm a successful deploy of `Slot element` and the target wiring of a global reference with a dedicated `ResoLoop_Test*` live fixture.
+- [ ] **Waiting on upstream API:** Resolve the `Invalid component type` that Flux-SDK 1.9.0 returns after wiring an `IButton global` reference, so that a global binding to PhysicalButton completes as a success of the whole module. Currently, the global reference Component generated inside the public SDK fails Resonite's type validation, and there is no public extension point for resoloop to replace the generated type. Keep the preflighted workaround of receiving it as `PhysicalButton element` and globalizing it within the module.
+- [x] Validate type compatibility between declared Flux input/output types and world targets, and unconnected states, before deploy, and make them structured errors. After deploy, re-observe the module and binding targets to verify.
 
 Safe interaction probe:
 
-- [x] `safe: true` とCLIの `--probe --yes` を必須にし、無許可probeを拒否する。
-- [x] fieldを一時変更し、after assertionをpollした後、成功・失敗・cancel時に元値を復元して再読取確認する `set-member` transactional probeを追加する。
-- [x] オフラインで成功時・assertion失敗時の復元を検証し、専用live fixtureでも一時変更と復元を確認する。
-- [ ] **上流API待ち:** Dynamic Impulseとvalue/reference付きDynamic Impulseを、一度限り・明示許可付きで送信するprobeを追加する。ResoniteLink 0.13.1にはDynamic Impulse送信message/event APIが公開されておらず、汎用SyncMethod invocationにも対象操作が露出していない。
-- [ ] **上流API待ち:** ProtoFluxのCallInputをReflectionで能力確認したうえで、安全に一度だけ起動するprobeを追加する。ResoniteLink 0.13.1のReflectionでは `CallInput.Trigger` が呼び出し可能なSyncMethodとして列挙されず、公開APIだけでは起動できない。
+- [x] Require `safe: true` and the CLI's `--probe --yes`, and reject unauthorized probes.
+- [x] Add a `set-member` transactional probe that temporarily changes a field, polls the after assertion, then restores the original value on success, failure, or cancel and confirms it by re-reading.
+- [x] Verify restoration on success and on assertion failure offline, and also confirm the temporary change and restoration with a dedicated live fixture.
+- [ ] **Waiting on upstream API:** Add a probe that sends a Dynamic Impulse, and a Dynamic Impulse with value/reference, once and with explicit permission. ResoniteLink 0.13.1 exposes no message/event API for sending Dynamic Impulses, and the operation is not exposed through general-purpose SyncMethod invocation either.
+- [ ] **Waiting on upstream API:** Add a probe that safely triggers a ProtoFlux CallInput exactly once after checking its capabilities via Reflection. In ResoniteLink 0.13.1's Reflection, `CallInput.Trigger` is not listed as a callable SyncMethod, so it cannot be triggered with the public API alone.
 
-### 次の実装候補
+### Next implementation candidates
 
-- [x] Flux deployの返却値と実module childを分離し、`parentSlotId`、`moduleSlotIdBefore`、`moduleSlotIdAfter` を再観測結果から返す。
-- [x] `managedFields` と `preserveWorldTransform` により、既存Slotのtransform管理範囲を宣言できるようにする。
-- [x] Slot / Componentのstable keyを `migrateFrom` で移行し、world objectを作り直さずstateを更新する。
-- [x] staleな親Slot配下のpruneを1回の親Slot削除へ集約し、配下のstateをまとめてcheckpointする。
-- [x] doctorで「managed-data未設定」と「Flux-SDKの自動発見成功/解決不能」をbuild probeにより区別する。
+- [x] Separate Flux deploy's return value from the actual module child, and return `parentSlotId`, `moduleSlotIdBefore`, and `moduleSlotIdAfter` from re-observed results.
+- [x] Make it possible to declare the scope of transform management for existing Slots with `managedFields` and `preserveWorldTransform`.
+- [x] Migrate Slot / Component stable keys with `migrateFrom`, updating state without recreating world objects.
+- [x] Consolidate prunes under a stale parent Slot into a single deletion of the parent Slot, and checkpoint the state beneath it together.
+- [x] In doctor, distinguish "managed-data not configured" from "Flux-SDK auto-discovery succeeded/unresolvable" via a build probe.
 
-Flux bindingとinteraction probeは、型名・member名・メッセージを推測するとworldを壊す領域なので、pinned upstream確認、オフライン契約テスト、専用 `ResoLoop_Test*` live fixtureの順で進める。
+Flux binding and interaction probes are areas where guessing type names, member names, or messages can break the world, so we proceed in this order: pinned upstream verification, offline contract tests, then a dedicated `ResoLoop_Test*` live fixture.
 
-## 実践で確認できたこと
+## What we confirmed in practice
 
-- nested Slot、Component、List、`colorX`、Component/Member参照を含む宣言から、69 Slot・148 Component規模のワールドを構築できた。
-- 同じ宣言の再適用に使える基本的な収束動作と、同名Slotの曖昧性を拒否する安全策は機能した。
-- 鏡のButtonToggleについて、対象ComponentとMember参照が正しく接続されたことは構造上確認できた。
-- 旧実装の初回適用には十数分を要した。P0実装後の同じfixtureは9.45秒、変更なし再適用は1.83秒・Link request 10件・world mutation 0件になった（2026-08-26、同一のローカル環境）。
-- applyは進捗、事前plan、request/command timeout、checkpoint再開を備え、長い処理の現在位置と停止後の状態を報告できる。
-- stable keyとstate fileにより、複数の同型Component、明示keyを持つSlotのrename、別接続セッションからの再解決が可能になった。
-- P1実装後、house fixtureはincludeで3ファイルへ分割し、22個のboxと4本のtable legをprototype化した。69 Slot・148 Componentを維持し、宣言量は46,178 byteから42,430 byteへ8.1%減った。
-- ResoniteLink 0.13.1にはscreenshot/event stream APIがないため、見た目は決定的なcamera-space SVG、interactionは公開SyncMethodがある場合だけprobeし、それ以外をstructural-onlyとして機械判定する方針にした。
+- From a declaration including nested Slots, Components, Lists, `colorX`, and Component/Member references, we were able to build a world of 69 Slots and 148 Components.
+- Basic convergence behavior usable for re-applying the same declaration, and the safeguard that rejects ambiguous same-named Slots, worked.
+- For the mirror's ButtonToggle, we confirmed structurally that the target Component and Member references were connected correctly.
+- The first apply with the old implementation took more than ten minutes. After the P0 implementation, the same fixture took 9.45 seconds, and a re-apply with no changes took 1.83 seconds, 10 Link requests, and 0 world mutations (2026-08-26, same local environment).
+- apply has progress, an upfront plan, request/command timeouts, and checkpoint resume, and can report the current position of long operations and the state after stopping.
+- Stable keys and the state file made it possible to handle multiple same-type Components, rename Slots with explicit keys, and re-resolve from a different connection session.
+- After the P1 implementation, the house fixture was split into 3 files with include, and 22 boxes and 4 table legs were turned into prototypes. It kept 69 Slots and 148 Components, and the declaration size decreased by 8.1%, from 46,178 bytes to 42,430 bytes.
+- Since ResoniteLink 0.13.1 has no screenshot/event stream API, we adopted the policy of using deterministic camera-space SVG for visuals, probing interactions only when a public SyncMethod exists, and machine-classifying everything else as structural-only.
 
-## P0: 実用的な反復ループ
+## P0: A practical iteration loop
 
-### 1. applyの高速化と計測
+### 1. Speeding up and measuring apply
 
-- [x] Link request数、処理時間、cache hitを計測できる `--profile` を追加する。
-- [x] Component definition、Slot snapshot、参照解決結果をapply単位でcacheする。
-- [x] 公開APIで可能な範囲でField更新と読み戻しを集約し、不要な再取得を除く。
-- [x] house-world fixtureを性能回帰テストにし、同一環境で初回applyを現状比5倍以上高速化する。
-- [x] 2回目の変更なしapplyでは書き込みを行わず、request数と所要時間を記録する。
+- [x] Add `--profile`, which measures the number of Link requests, processing time, and cache hits.
+- [x] Cache Component definitions, Slot snapshots, and reference resolution results per apply.
+- [x] Batch Field updates and read-backs as far as the public API allows, and remove unnecessary re-fetches.
+- [x] Make the house-world fixture a performance regression test, and make the first apply at least 5x faster than the current state in the same environment.
+- [x] On a second apply with no changes, perform no writes, and record the request count and elapsed time.
 
-完了条件: どの処理に時間を使ったかJSONで説明でき、house-worldの反復が分単位ではなく実用的な待ち時間になること。
+Completion criteria: We can explain in JSON where time was spent, and house-world iterations have a practical wait time rather than taking minutes.
 
-### 2. timeout、cancel、進捗表示
+### 2. Timeout, cancel, progress display
 
-- [x] 接続時だけでなく各Link requestとcommand全体にtimeoutを適用する。
-- [x] Ctrl+Cを安全に伝播し、完了済みの対象と未処理の対象を報告する。
-- [x] `apply` の検証・作成・更新・参照解決を、件数と対象path付きでstderrへ逐次表示する。
-- [x] `--json` 利用時はstdoutの最終結果を壊さず、必要に応じてNDJSON progressを選択できるようにする。
+- [x] Apply timeouts not only at connection time but also to each Link request and to the whole command.
+- [x] Propagate Ctrl+C safely, and report completed and unprocessed targets.
+- [x] Show `apply` validation, creation, update, and reference resolution progressively on stderr, with counts and target paths.
+- [x] When `--json` is used, do not break the final result on stdout, and allow NDJSON progress to be selected when needed.
 
-完了条件: hangが無期限に続かず、利用者が現在位置、残量、停止後の状態を判断できること。
+Completion criteria: Hangs do not continue indefinitely, and the user can judge the current position, the remaining amount, and the state after stopping.
 
-### 3. mutation前のvalidateとplan
+### 3. validate and plan before mutation
 
-- [x] `resoloop validate <file>` で、接続なしにschema、値形状、key重複、未解決参照を検出する。
-- [x] 接続先のReflection結果も使うstrict validation modeを追加する。
-- [x] `resoloop plan <file>` でcreate/update/no-op/errorをmutation前に列挙する。
-- [x] forward referenceを許可し、全参照を解決できてからmutationを開始する。
-- [x] schema versionを必須化し、互換性のない入力を明示的に拒否する。
+- [x] Detect schema, value shapes, duplicate keys, and unresolved references without a connection using `resoloop validate <file>`.
+- [x] Add a strict validation mode that also uses the connected instance's Reflection results.
+- [x] List create/update/no-op/error before mutation with `resoloop plan <file>`.
+- [x] Allow forward references, and start mutation only after all references can be resolved.
+- [x] Make schema version mandatory, and explicitly reject incompatible input.
 
-完了条件: 型違い、参照ミス、曖昧な対象による失敗は、原則としてワールドを変更する前に判明すること。
+Completion criteria: Failures caused by wrong types, reference mistakes, or ambiguous targets are, as a rule, found before the world is changed.
 
-### 4. 永続identity、再開、所有境界
+### 4. Persistent identity, resume, ownership boundaries
 
-- [x] Slot/Componentのstable keyをstate fileでセッションを越えて保持する。
-- [x] 複数の同型Componentをkeyとtype ordinalで一意に更新できるようにする。
-- [x] セッション変更を検出し、古いIDを拒否してkey/path/type ordinalから再解決する。
-- [x] 中断後に完了済み操作を再利用して再開できるcheckpointを追加する。
-- [x] resoloopが所有するroot境界を宣言し、未確認の既存rootは明示的 `--adopt` なしに更新しない。
+- [x] Keep Slot/Component stable keys across sessions in a state file.
+- [x] Allow multiple same-type Components to be updated uniquely by key and type ordinal.
+- [x] Detect session changes, reject old IDs, and re-resolve from key/path/type ordinal.
+- [x] Add checkpoints that allow resuming after an interruption by reusing completed operations.
+- [x] Declare the root boundaries owned by resoloop, and do not update unverified existing roots without an explicit `--adopt`.
 
-完了条件: 同じ宣言を別セッションから安全に再適用でき、途中失敗後も重複生成せずに再開できること。
+Completion criteria: The same declaration can be safely re-applied from a different session, and after a mid-run failure it can resume without creating duplicates.
 
-## P1: 検証可能なコンテンツ開発
+## P1: Verifiable content development
 
-### 5. 見た目と空間の検証
+### 5. Visual and spatial verification
 
-- [x] 明示的なcamera、解像度、保存先を指定する `resoloop capture` を公開APIで実装する。InteractiveCamera.Captureとローカル写真書き出しによるJPEG/PNG撮影に対応。決定的SVG投影もオフライン用途として維持する。
-- [x] Slot群のworld bounds、配置、欠落material、無効参照を検査するscene summaryを追加する。
-- [x] camera bookmarkと代表viewをmanifestで宣言できるようにする。
-- [x] capture SVGとscene summary JSONを成果物としてCIから比較できる形式にする。
+- [x] Implement `resoloop capture` with the public API, specifying an explicit camera, resolution, and output location. Supports JPEG/PNG capture via InteractiveCamera.Capture and local photo export. Deterministic SVG projection is also kept for offline use.
+- [x] Add a scene summary that checks world bounds, placement, missing materials, and invalid references for groups of Slots.
+- [x] Allow camera bookmarks and representative views to be declared in the manifest.
+- [x] Put capture SVG and scene summary JSON in a format that can be compared from CI as artifacts.
 
-### 6. ギミックの動作検証
+### 6. Gimmick behavior verification
 
-- [x] Field/Referenceを読むassertionと、変更前後を監視する `resoloop test` の仕様を作る。
-- [x] 公開APIで安全に可能な場合だけ、Button pressなどのinteraction probeを追加する。
-- [x] 鏡の例をfixture化し、ButtonToggleのtarget/member wiringと、probe利用時のon/off結果を検証する。
-- [x] runtime eventを呼び出せない環境では、構造検証までであることを明確に報告する。
+- [x] Create a specification for `resoloop test`, with assertions that read Field/Reference and monitoring of before/after changes.
+- [x] Add interaction probes such as Button press only when safely possible with the public API.
+- [x] Turn the mirror example into a fixture, and verify ButtonToggle's target/member wiring and the on/off result when using a probe.
+- [x] In environments where runtime events cannot be invoked, clearly report that verification is structural only.
 
-### 7. 安全な差分収束
+### 7. Safe diff convergence
 
-- [x] `resoloop diff` でcreate/update/rename/delete候補と理由をJSON化する。
-- [x] stable keyによるrenameを実装し、削除して作り直す挙動を避ける。
-- [x] 削除は所有境界内だけを対象にし、previewと明示的 `--prune --yes` を必須にする。
-- [x] 失敗時のrollback可否を操作単位で示し、非atomicな場合は復旧手順を出す。
+- [x] Output create/update/rename/delete candidates and their reasons as JSON with `resoloop diff`.
+- [x] Implement rename by stable key, avoiding delete-and-recreate behavior.
+- [x] Limit deletion to within the ownership boundary, and require a preview and an explicit `--prune --yes`.
+- [x] Show per operation whether rollback is possible on failure, and output recovery steps when it is not atomic.
 
-## P1: 宣言形式の表現力
+## P1: Expressiveness of the declaration format
 
-### 8. 再利用とファイル分割
+### 8. Reuse and file splitting
 
-- [x] include、parameter、variableを追加し、共通materialや寸法を一元化する。
-- [x] prefab/prototypeとinstance、配列・格子向けのrepeatを追加する。
-- [x] `$slot:key`、Component、Member、assetを統一的に扱う参照構文を設計する。
-- [x] 循環include、key衝突、展開後サイズに上限を設ける。
-- [x] house-world.jsonを複数ファイルと再利用部品で書き直し、宣言量を8.1%削減する。
+- [x] Add include, parameter, and variable to centralize common materials and dimensions.
+- [x] Add prefab/prototype and instance, and repeat for arrays and grids.
+- [x] Design a reference syntax that handles `$slot:key`, Components, Members, and assets uniformly.
+- [x] Put limits on circular includes, key collisions, and expanded size.
+- [x] Rewrite house-world.json with multiple files and reusable parts, reducing the declaration size by 8.1%.
 
-### 9. 型とassetの対応範囲
+### 9. Supported types and assets
 
-- [x] 対応済みscalar/reference要素を持つListの一括書き込み
-- [x] `colorX` とnamed floating-point値のJSON処理
-- [x] Listの要素差分preview＋一括更新、Dictionary、SyncObjectの読み書き
-- [x] generic Componentの型指定とReflectionによる検証
-- [x] asset URI、enum flags、nullable、nested valueの境界テスト
-- [x] material URI、texture、audio、meshなどのasset import/参照ライフサイクル
+- [x] Bulk writes of Lists with supported scalar/reference elements
+- [x] JSON handling of `colorX` and named floating-point values
+- [x] Element-level diff preview plus bulk update for Lists, and reading/writing Dictionary and SyncObject
+- [x] Type specification for generic Components and validation via Reflection
+- [x] Boundary tests for asset URIs, enum flags, nullable, and nested values
+- [x] Import/reference lifecycle for assets such as material URIs, textures, audio, and meshes
 
-## P1: ProtoFlux反復開発
+## P1: Iterative ProtoFlux development
 
-- [x] `flux watch` の成功buildだけを、検証済みparentへ安全に再deployする。
-- [x] module manifest、複数module、依存順序を扱う。
-- [x] deploy前後の構造差分と、失敗時の復旧方針を表示する。
-- [x] Flux-SDK version互換性テストと代表的なgraph fixtureを追加する。
-- [x] world宣言のstable keyとProtoFlux参照を統合する。
+- [x] Safely redeploy only successful `flux watch` builds to a verified parent.
+- [x] Handle module manifests, multiple modules, and dependency order.
+- [x] Show structural diffs before and after deploy, and the recovery policy on failure.
+- [x] Add Flux-SDK version compatibility tests and representative graph fixtures.
+- [x] Integrate world declaration stable keys with ProtoFlux references.
 
-## P2: 導入、配布、運用
+## P2: Adoption, distribution, operations
 
 ### 10. versioned release
 
-- [x] immutableなversion付きdotnet tool packageを発行する。初回previewとして`ResoLoop 0.1.0-preview.1`をnuget.orgへ公開した。
-- [x] Windows CIでbuild、offline test、package install smoke testを行う。
-- [ ] opt-in live test jobを用意し、必ず専用 `ResoLoop_Test*` 配下だけを扱う。
-- [ ] `resoloop init` templateとCLI/schemaのversion互換性を診断する。
-- [ ] changelog、upgrade guide、署名方針を整備する。GitHub OIDCによるNuGet Trusted PublishingとGitHub prerelease作成のautomationは実装済み。
+- [x] Publish an immutable, versioned dotnet tool package. As the first preview, `ResoLoop 0.1.0-preview.1` was published to nuget.org.
+- [x] Run build, offline tests, and a package install smoke test on Windows CI.
+- [ ] Prepare an opt-in live test job that always operates only under a dedicated `ResoLoop_Test*`.
+- [ ] Diagnose version compatibility between the `resoloop init` template and the CLI/schema.
+- [ ] Prepare a changelog, an upgrade guide, and a signing policy. Automation for NuGet Trusted Publishing via GitHub OIDC and GitHub prerelease creation is already implemented.
 
-2026-09-02実装結果: `dotnet tool install --global ResoLoop --version 0.1.0-preview.1`で配布するframework-dependent .NET 10 toolをnuget.orgへ発行した。Windows CIでbuild、offline unit 106件、integration harness 5件、pack、隔離tool pathへのinstall、`init`、bundled skill check、生成manifest validationを実行している。releaseはGitHub OIDCの短期NuGet API keyを使い、長期secretを保存しない。非公開repositoryを維持しつつAGPLの対応ソースを各nupkgの`source/`へ同梱し、workflowで必須source/build fileを検査する。Trusted Publisherは恒久GitHub repository IDへ固定し、exact package ID `ResoLoop`だけを許可する。
+2026-09-02 implementation results: Published to nuget.org a framework-dependent .NET 10 tool distributed via `dotnet tool install --global ResoLoop --version 0.1.0-preview.1`. Windows CI runs build, 106 offline unit tests, 5 integration harness tests, pack, install to an isolated tool path, `init`, the bundled skill check, and generated manifest validation. Releases use a short-lived NuGet API key via GitHub OIDC and store no long-lived secrets. While keeping the repository private, the corresponding AGPL source is bundled in `source/` of each nupkg, and the workflow checks for the required source/build files. The Trusted Publisher is pinned to the permanent GitHub repository ID and allows only the exact package ID `ResoLoop`.
 
-### 11. 診断と観測性
+### 11. Diagnostics and observability
 
-- [ ] `doctor --json` にautomation向けのstrict exit codeを追加する。
-- [ ] Resonite log pathを安全に検出し、設定・version・直近エラーをdiagnostic bundleへまとめる。
-- [ ] Link event/log streamingを利用可能な公開APIだけで評価する。
-- [ ] request ID、対象key/path、elapsed timeを相関できるstructured logを追加する。
-- [ ] ResoniteLink Beta / Flux-SDK更新時のadapter契約テストを追加する。
+- [ ] Add strict exit codes for automation to `doctor --json`.
+- [ ] Safely detect the Resonite log path, and gather settings, versions, and recent errors into a diagnostic bundle.
+- [ ] Evaluate Link event/log streaming using only available public APIs.
+- [ ] Add structured logs that can correlate request ID, target key/path, and elapsed time.
+- [ ] Add adapter contract tests for ResoniteLink Beta / Flux-SDK updates.
 
-## 実装順
+## Implementation order
 
-1. 計測を先に入れ、request cacheと不要な読み戻し削減でapply時間を短縮する。
-2. timeout、cancel、progressを入れ、長い処理を制御可能にする。
-3. validate/planを実装し、mutation前に入力全体を確定する。
-4. stable identity、checkpoint、所有境界を導入して安全な再適用を完成させる。
-5. screenshot/scene assertion/interaction probeで結果の検証ループを閉じる。
-6. 再利用構文、型・asset、ProtoFlux、配布基盤を順次広げる。
+1. Add measurement first, then shorten apply time with request caching and fewer unnecessary read-backs.
+2. Add timeout, cancel, and progress to make long operations controllable.
+3. Implement validate/plan to settle the whole input before mutation.
+4. Introduce stable identity, checkpoints, and ownership boundaries to complete safe re-application.
+5. Close the result verification loop with screenshot/scene assertion/interaction probes.
+6. Expand reuse syntax, types and assets, ProtoFlux, and the distribution foundation in sequence.
 
-旧house-world由来のP0/P1は完了しています。ブロック崩し由来の次期P0では、stable Flux binding基盤、binding型互換性・未結線preflight、interface globalの事前拒否、transactional `set-member` probe、実module child IDの再観測、transform管理ポリシー、stable key migration、親Slot prune集約、managed-data build probeまで完了しました。Dynamic ImpulseとCallInputの実発火は、ResoniteLink 0.13.1がcallable SyncMethodまたは汎用event APIを公開しないため上流API待ちです。ResoniteLinkにtransaction、framebuffer、汎用event APIがない制約は、非atomic checkpoint recovery、決定的SVG、structural-only capabilityとして明示しています。引き続きresoloopが管理する専用の `ResoLoop_Test*` Slotから導入し、`validate --strict` と `diff --changes-only` を先に実行する運用を推奨します。
+The P0/P1 items from the old house-world are complete. For the next P0 from breakout, the stable Flux binding foundation, binding type compatibility and unconnected-port preflight, upfront rejection of interface globals, the transactional `set-member` probe, re-observation of actual module child IDs, the transform management policy, stable key migration, consolidated parent Slot prune, and the managed-data build probe are complete. Actually firing Dynamic Impulses and CallInput is waiting on upstream APIs, because ResoniteLink 0.13.1 does not expose callable SyncMethods or a general-purpose event API. The constraint that ResoniteLink has no transaction, framebuffer, or general-purpose event API is made explicit as non-atomic checkpoint recovery, deterministic SVG, and a structural-only capability. We continue to recommend introducing resoloop from a dedicated `ResoLoop_Test*` Slot that it manages, and running `validate --strict` and `diff --changes-only` first.

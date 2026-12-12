@@ -1,64 +1,66 @@
-# UIXコントロールレシピの拡張と効率比較
+[English](CONTROL-RECIPE-EFFICIENCY.md)｜[日本語](CONTROL-RECIPE-EFFICIENCY.ja.md)
 
-2026-09-24〜25。既存のbutton・boolean-state・scroll-contentに、value-state・text-input・toggle・choice・sliderを追加した。形、色、文字、素材、固定寸法、フィードバック表現は利用側が指定する。
+# Extending UIX Control Recipes and Comparing Efficiency
 
-## 機能と境界
+2026-09-24 to 25. Added value-state, text-input, toggle, choice, and slider to the existing button, boolean-state, and scroll-content. Shape, color, text, material, fixed dimensions, and feedback presentation are specified by the caller.
 
-| レシピ | 機能構造 | 利用側が用意するもの |
+## Features and Boundaries
+
+| Recipe | Functional structure | What the caller provides |
 | --- | --- | --- |
-| value-state | typed ValueFieldと初期値。再applyで現在値を保持 | 型、初期値、用途 |
-| text-input | focus用Button、TextField、TextEditorの参照接続 | 入力用Graphic、別SlotのText、文言・書体・配置 |
-| toggle | Button slot eventとButtonToggle、共有boolへの参照 | 状態の保存先、ヒット領域、任意のフィードバック |
-| choice | ValueRadio、共有状態、各項目の派生selected出力 | 選択値、項目数、配置・外観 |
-| slider | floatの範囲・初期値・方向、ハンドルへの参照 | 軌道、つまみ、基準位置anchorOffset、寸法・表現 |
+| value-state | A typed ValueField and its initial value. Keeps the current value on re-apply | Type, initial value, purpose |
+| text-input | A Button for focus, a TextField, and reference wiring for the TextEditor | Graphic for input, a Text on a separate Slot, wording, font, layout |
+| toggle | A Button slot event and ButtonToggle, plus a reference to a shared bool | Where the state is stored, hit area, optional feedback |
+| choice | ValueRadio, shared state, and a derived selected output for each item | Selection values, number of items, layout and appearance |
+| slider | float range, initial value, and direction, plus a reference to the handle | Track, knob, reference position anchorOffset, dimensions and presentation |
 
-choiceのselected boolをページのIsActiveへ接続すればタブ、bool状態とtoggleをパネルのIsActiveへ接続すれば開閉パネルを構成できる。これらに専用の見た目付きレシピは不要。Dropdownのフォーカス・外側クリック・キーボード操作は、今回の部品だけで実装済みとはしない。
+Connecting choice's selected bool to each page's IsActive gives you tabs, and connecting a bool state and toggle to a panel's IsActive gives you an open/close panel. These do not need dedicated recipes with built-in appearance. Dropdown focus, outside-click, and keyboard handling are not considered implemented by these parts alone.
 
-利用中の文字列はcaller TextのinitialFields.Contentへ、共通状態やslider値の初期値はrecipeのinitialFieldsへ置く。派生selectedと駆動先anchorは別のwriterやfieldsで上書きしない。[接続方法](../skills/codex/resonite-uix/references/recipes.md)と[検証雛形](../skills/codex/resonite-uix/references/control-verification.md)もinit/skills syncで配布する。
+Strings in use go into the caller Text's initialFields.Content, and initial values for shared state and slider values go into the recipe's initialFields. Do not overwrite the derived selected or the driven anchor with another writer or fields. The [wiring guide](../skills/codex/resonite-uix/references/recipes.md) and the [verification template](../skills/codex/resonite-uix/references/control-verification.md) are also distributed via init/skills sync.
 
-## 実機調査で直した点
+## Fixes from Live Testing
 
-ResoniteLink 0.13.1のTypeReferenceはopen genericと引数を別々に返す。従来adapterは引数を末尾へ追加し、Sliderのdirection型を `Slider<>+Direction<float>` としていた。公開upstreamモデルの説明を確認し、placeholderへ引数を配置するようadapter内で修正。runtime Reflectionで `Slider<float>+Direction` とenumのHorizontal/Verticalを確認し、宣言の厳密検証・値変換まで実機で通した。CoreへResoniteLinkモデルは追加していない。
+ResoniteLink 0.13.1's TypeReference returns the open generic and its arguments separately. The previous adapter appended the arguments at the end, producing `Slider<>+Direction<float>` as the type for Slider's direction. After checking the description of the public upstream model, we fixed the adapter so that it places the arguments into the placeholders. Runtime Reflection confirmed `Slider<float>+Direction` and the enum values Horizontal/Vertical, and strict declaration validation and value conversion passed on a live instance. No ResoniteLink model was added to Core.
 
-また、方向変更だけではAnchorOffsetが横用のまま残ることを実測。最終レシピではanchorOffsetもcallerの必須引数にした。中央を通る横向きなら[0,0.5]、縦向きなら[0.5,0]を指定でき、別の基準位置にも対応できる。これはレシピの固定デザインではない。
+We also measured that changing only the direction leaves AnchorOffset at its horizontal value. In the final recipe, anchorOffset is also a required caller argument. For a horizontal slider through the center you can specify [0,0.5], for a vertical one [0.5,0], and other reference positions are supported too. This is not a fixed design of the recipe.
 
-## 比較方法
+## Comparison Method
 
-両側ともAstra軽（gpt-6-astra / low）の独立したサブエージェント。CLIとスキルを別ディレクトリへ固定し、publishは親が行って両エージェントの測定対象から除外した。両側へ同じ設定パネル制作課題を渡し、相手の成果物・現在の製品ソースは読ませていない。
+Both sides were independent subagents running Astra light (gpt-6-astra / low). The CLI and skills were pinned to separate directories, and publish was done by the parent and excluded from both agents' measurements. Both sides were given the same settings-panel task, and neither was allowed to read the other's output or the current product source.
 
-課題は、文字入力、boolトグル、二択の単一選択、floatスライダーを一つのworld-spaceパネルに作ること。参照接続、可逆probe、編集値を維持した再apply、通常/変更後/背面の実写、正確なテストrootのfinally清掃を要求した。実機はユーザー指定port 55855、Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0。
+The task was to build text input, a bool toggle, a two-option single choice, and a float slider in one world-space panel. It required reference wiring, reversible probes, re-apply that preserves edited values, live captures of the normal/changed/back views, and a finally cleanup of the exact test root. The live instance was user-specified port 55855, Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0.
 
-ベースラインは今回の拡張前、つまり前回追加した3レシピとbrief/reportを使用可能な版。改善側は8レシピとgeneric型修正を使用した。したがって前回のボタンだけの比較とは別の実験である。
+The baseline was the version before this extension, that is, the version with the 3 recipes added last time and brief/report available. The improved side used the 8 recipes and the generic type fix. This is therefore a separate experiment from the previous button-only comparison.
 
-比較用CLIを固定した後、最終ソースではsliderのanchorOffsetを必須引数に拡張した。比較課題は横向きで、固定版の既定offsetで成立するものだった。以下は固定版の実測であり、最終版の縦向き対応による効率効果を含めていない。最終版の横/縦方向は別の実機回帰で確認した。
+After the comparison CLI was pinned, the final source extended slider so that anchorOffset is a required argument. The comparison task was horizontal and worked with the pinned version's default offset. The following are measurements of the pinned version and do not include any efficiency effect from the final version's vertical support. Horizontal/vertical directions in the final version were confirmed in a separate live regression.
 
-## 実測結果
+## Measured Results
 
-各条件1回の結果。今回のレシピ拡張だけでは、エージェント使用量の削減を確認できなかった。
+Results from one run per condition. This recipe extension alone did not show a reduction in agent usage.
 
-| 指標 | 拡張前 | 拡張後 | 変化 |
+| Metric | Before extension | After extension | Change |
 | --- | ---: | ---: | ---: |
-| 入力トークン総数 | 1,946,731 | 1,947,509 | +0.04% |
-| うちキャッシュ入力 | 1,890,816 | 1,882,880 | −0.42% |
-| キャッシュを除く入力 | 55,915 | 64,629 | +15.6% |
-| 出力トークン | 8,317 | 8,420 | +1.2% |
-| CLI呼び出し | 58 | 62 | +6.9% |
-| ログ対象CLIの実行時間合計 | 105.380秒 | 86.153秒 | −18.2% |
-| エージェントsession経過時間 | 8分51.7秒 | 9分20.0秒 | +5.3% |
-| ソースmanifestのファイルサイズ | 28,805 bytes | 24,021 bytes | −16.6% |
+| Total input tokens | 1,946,731 | 1,947,509 | +0.04% |
+| Of which cached input | 1,890,816 | 1,882,880 | −0.42% |
+| Input excluding cache | 55,915 | 64,629 | +15.6% |
+| Output tokens | 8,317 | 8,420 | +1.2% |
+| CLI invocations | 58 | 62 | +6.9% |
+| Total run time of logged CLI calls | 105.380 s | 86.153 s | −18.2% |
+| Agent session elapsed time | 8 min 51.7 s | 9 min 20.0 s | +5.3% |
+| Source manifest file size | 28,805 bytes | 24,021 bytes | −16.6% |
 
-トークンは各sessionの最終token_count実測。キャッシュを除く入力はinput_tokens − cached_input_tokensで算出した。CLI回数は各armのrun.jsonlに加え、ロガー導入前のhelpを1回ずつ含む。そのhelpの時間・出力bytesは推定していない。CLI実行時間はモデルの生成、ファイル編集、画像確認等を含まないため、完成までの時間とは異なる。session時間は最初と最後の記録の差で、親の実装・publish・回帰検証・集計作業は含まない。これらからアカウントの使用量枠や料金の削減率は算定できない。
+Tokens are the measured final token_count of each session. Input excluding cache was computed as input_tokens − cached_input_tokens. CLI counts include each arm's run.jsonl plus one help call each made before the logger was introduced. The time and output bytes of those help calls were not estimated. CLI run time does not include model generation, file editing, image checking, and so on, so it differs from time to completion. Session time is the difference between the first and last records and does not include the parent's implementation, publish, regression verification, or aggregation work. Reduction rates for account usage quota or cost cannot be derived from these.
 
-両側とも通常/変更後/背面の実写を取得し、9件の可逆probe、編集した4状態の保持、再applyで変更ゼロ、所有rootの正確な削除と不在確認を完了した。拡張後には24件の参照・状態・素材の明示的検査も残した。最終パネルは拡張前26 Slots / 67 Components、拡張後26 Slots / 60 Components。意匠と作者の選択が異なるので、component数やmanifestサイズの差をレシピ単独の効果とはしない。
+Both sides captured live normal/changed/back views and completed 9 reversible probes, preservation of 4 edited states, zero changes on re-apply, and exact deletion of the owned root with an absence check. The extended side also left 24 explicit checks of references, state, and materials. The final panel was 26 Slots / 67 Components before the extension and 26 Slots / 60 Components after. Because the design and the author's choices differ, the differences in component count and manifest size are not attributed to the recipes alone.
 
-両側にschemaVersion・camera宣言形式などの調査/修正が発生した。拡張後は同一Slotの複数material providerによる曖昧な再接続を修正するため、所有rootを検証して一度作り直した。さらに撮影時のworld scaleを修正した。レシピの互換性・内部接続の失敗は報告されていないが、宣言スキーマ、素材の識別、撮影の試行錯誤はレシピで省略できていない。改善側は公開DTO metadataを大量出力した場面もある。これらは観測した要因であり、各要因のトークン増分を分離して測ったわけではない。
+Both sides had to investigate and fix things such as schemaVersion and the camera declaration format. On the extended side, to fix ambiguous reconnection caused by multiple material providers on the same Slot, the agent verified the owned root and rebuilt it once. It also fixed the world scale during capture. No recipe compatibility or internal wiring failures were reported, but trial and error over the declaration schema, material identification, and capture was not eliminated by the recipes. The improved side also printed a large amount of public DTO metadata at one point. These are observed factors; we did not separately measure the token increase attributable to each factor.
 
-次の改善候補は、外観を含まない有効なmanifest/camera宣言の雛形、CLIからの限定的なschema照会、material providerの安定した識別を作成前に検査する仕組み。部品数を増やすだけで使用量が下がるとは判断しない。今回の各1回の比較には生成のばらつきと独立したデザイン判断も含まれるため、削減率を主張するには同じ構造・検証範囲で複数回の比較が必要。
+Next candidates for improvement are a valid manifest/camera declaration template that contains no appearance, limited schema queries from the CLI, and a mechanism that checks for stable identification of material providers before creation. We do not conclude that adding more parts alone lowers usage. Since this single-run-per-condition comparison also includes generation variance and independent design decisions, claiming a reduction rate requires multiple comparisons with the same structure and verification scope.
 
-## 証跡
+## Evidence
 
-ローカル `artifacts/efficiency-controls/`（git対象外）のbaseline/optimized各report.mdを入口に、manifest、helper、CLIログ、probe、capture、状態保持・清掃記録を保存する。session-metrics.jsonは各session JSONLの最後のtoken_countから抽出する。collect-metrics.ps1とbinary-hashes.jsonに集計手順・比較用DLLの識別を残す。個人のsession全文や素材はソース管理へ追加しない。
+In the local `artifacts/efficiency-controls/` (not tracked by git), each of baseline/optimized has a report.md as its entry point, and manifests, helpers, CLI logs, probes, captures, and state-preservation/cleanup records are saved there. session-metrics.json is extracted from the last token_count in each session JSONL. collect-metrics.ps1 and binary-hashes.json record the aggregation procedure and the identity of the DLLs used for comparison. Full personal session logs and assets are not added to source control.
 
-最終ソースの回帰は、レシピ展開・未指定引数/無効参照・状態の所有・スキル配布保護・generic型mappingをオフラインで検査する。opt-in実機回帰では、editor参照、toggle参照、選択の両状態/未選択、sliderの端点/中間/縦方向、値復元、編集値保持、タブ表示、再apply無変更を確認する。物理的なクリック・キーボード入力・drag、複数ユーザー、保存再取出しは別の未実施項目として扱う。
+Regression for the final source checks recipe expansion, unspecified arguments/invalid references, state ownership, skill distribution protection, and generic type mapping offline. The opt-in live regression confirms the editor reference, the toggle reference, both selection states/no selection, slider endpoints/midpoint/vertical direction, value restoration, preservation of edited values, tab display, and no changes on re-apply. Physical clicks, keyboard input, drag, multiple users, and save/reload are treated as separate items not yet performed.
 
-最終検証は `dotnet build ResoLoop.slnx --no-restore` が警告/エラー0、`dotnet test ResoLoop.slnx --no-build` がoffline 264件と通常のintegration harness 16件成功。後者のopt-in本体は環境変数なしでは実行されない。別途 `RESOLOOP_RUN_INTEGRATION=1` と接続URLを指定したUixRecipeIntegrationTestsは実機2件成功。スキルのquick_validateとgit diff --checkも成功した。
+Final verification: `dotnet build ResoLoop.slnx --no-restore` had 0 warnings/errors, and `dotnet test ResoLoop.slnx --no-build` passed 264 offline tests and 16 normal integration harness tests. The opt-in body of the latter does not run without environment variables. Separately, UixRecipeIntegrationTests with `RESOLOOP_RUN_INTEGRATION=1` and a connection URL passed 2 live tests. The skill's quick_validate and git diff --check also succeeded.

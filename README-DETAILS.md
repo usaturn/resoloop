@@ -1,12 +1,14 @@
-# resoloop 詳細資料
+[English](README-DETAILS.md)｜[日本語](README-DETAILS.ja.md)
 
-人間向けの概要と導入手順は [English README](README.md) / [日本語 README](README_JA.md) を参照してください。この文書には、エージェント向けの操作手順、コマンド仕様、宣言的 apply、取り込み・オフライン解析、Flux-SDK、設計、制約をまとめています。
+# resoloop detailed reference
 
-resoloopは、CodexやClaude CodeなどのAIエージェントがResoniteを
+For the human-oriented overview and installation steps, see the [English README](README.md) / [日本語 README](README_JA.md). This document collects agent-oriented operating procedures, command specifications, declarative apply, import and offline analysis, Flux-SDK, design, and limitations.
 
-観測 → 実装 → 適用 → 検証 → 解析 → 修正
+resoloop is a non-interactive CLI that lets AI agents such as Codex and Claude Code operate Resonite through the loop of
 
-のループで操作するための非対話CLIです。ResoniteLinkを単純に露出せず、Slot、Component、member、runtime typeという安定した概念へ写像します。v0.1はproject初期化・診断、接続、Hierarchy/検索/inspection、Slot・Component CRUD、Reflection、再利用可能なJSON apply、scene/test artifact、安全な差分収束、Flux-SDK build/hot deploy、ログtailを実装しています。
+observe → implement → apply → verify → analyze → fix
+
+It does not simply expose ResoniteLink; it maps it onto stable concepts: Slot, Component, member, and runtime type. v0.1 implements project initialization and diagnostics, connection, Hierarchy/search/inspection, Slot and Component CRUD, Reflection, reusable JSON apply, scene/test artifacts, safe diff convergence, Flux-SDK build/hot deploy, and log tail.
 
 ## Agent reading guide
 
@@ -37,36 +39,36 @@ Agent / Codex Skills
    ResoniteLink WebSocket ─────────────► Resonite
 ~~~
 
-ResoniteLink依存はAdapterに隔離されています。上位層は公式ライブラリの生JSONや型へ依存しません。Flux-SDKのコンパイラは再実装せず、CLIと公式programmatic APIを利用します。
+The ResoniteLink dependency is isolated in the Adapter. Upper layers do not depend on the official library's raw JSON or types. The Flux-SDK compiler is not reimplemented; resoloop uses its CLI and the official programmatic API.
 
 ## Requirements
 
 - Windows 10/11
 - .NET SDK 10
-- Resoniteの対象worldでResoniteLinkを有効化
-- ProtoFlux利用時はFlux-SDK 1.9推奨
-- FluxのReflection用にResonite managed DLL directory
+- ResoniteLink enabled in the target Resonite world
+- Flux-SDK 1.9 recommended when using ProtoFlux
+- Resonite managed DLL directory for Flux Reflection
 
-Resonite本体のデコンパイルはビルド・実行の必須依存ではありません。
+Decompiling Resonite itself is not a required dependency for building or running.
 
 ## Installation
 
-0.1.0はPreview表記のない通常バージョンです。NuGetから導入できます。ソースからビルドする場合は下記の手順を使用します。
+0.1.0 is a regular version without a Preview label. It can be installed from NuGet. To build from source, use the steps below.
 
 ~~~powershell
 dotnet tool install --global ResoLoop --version 0.2.0
 resoloop --version
 ~~~
 
-通常バージョンの更新:
+Updating a regular version:
 
 ~~~powershell
 dotnet tool update --global ResoLoop --version 0.2.0
 ~~~
 
-release自動化とnuget.org Trusted Publishingの設定は[docs/RELEASING.md](docs/RELEASING.md)を参照してください。
+For release automation and nuget.org Trusted Publishing setup, see [docs/RELEASING.md](docs/RELEASING.md).
 
-ソースから検証・package作成する場合:
+To verify and create a package from source:
 
 ~~~powershell
 dotnet build ResoLoop.slnx -c Release
@@ -75,7 +77,7 @@ dotnet pack src/RLoop.Cli/RLoop.Cli.csproj -c Release --no-build -o artifacts
 dotnet tool update --global --source .\artifacts ResoLoop --version 0.2.0
 ~~~
 
-開発中は次でも実行できます。
+During development you can also run it as follows.
 
 ~~~powershell
 dotnet run --project src/RLoop.Cli -- help
@@ -83,27 +85,27 @@ dotnet run --project src/RLoop.Cli -- help
 
 ## ResoniteLink configuration
 
-preview.13には[ResoniteLinkセッション探索](docs/DISCOVERY.md)があります。`resoloop discover --json`で候補を取得し、`resoloop status --url auto --json`で一意な候補へ接続できます。複数ある場合は`--session '正確な名前またはID'`で選択します。既定12秒間のUDP通知受信で、ポート総当たりは行いません。通常URLの設定優先順位は維持します。
+preview.13 includes [ResoniteLink session discovery](docs/DISCOVERY.md). `resoloop discover --json` retrieves candidates, and `resoloop status --url auto --json` connects to a unique candidate. If there are several, select one with `--session 'exact name or ID'`. It listens for UDP announcements for 12 seconds by default and does not scan ports. The normal URL configuration precedence is preserved.
 
-手動指定する場合はResoniteに表示された現在のportを設定します。portは起動ごとに変わるためハードコードされていません。
+To specify it manually, set the current port shown in Resonite. The port changes on every launch, so it is not hard-coded.
 
 ~~~powershell
 $env:RESONITE_LINK_URL="ws://localhost:12449"
 resoloop status --json
 ~~~
 
-設定優先順位:
+Configuration precedence:
 
 1. CLI: --url, --timeout, --command-timeout, --library-path, --texture-transfer
-2. 環境変数: RESONITE_LINK_URL, RESOLOOP_TIMEOUT_SECONDS, RESOLOOP_COMMAND_TIMEOUT_SECONDS, RESOLOOP_FLUX_EXECUTABLE, RESONITE_MANAGED_DATA_PATH, RESOLOOP_TEXTURE_TRANSFER
-3. カレントディレクトリから親方向で最初の .resoloop.json
+2. Environment variables: RESONITE_LINK_URL, RESOLOOP_TIMEOUT_SECONDS, RESOLOOP_COMMAND_TIMEOUT_SECONDS, RESOLOOP_FLUX_EXECUTABLE, RESONITE_MANAGED_DATA_PATH, RESOLOOP_TEXTURE_TRANSFER
+3. The first .resoloop.json found walking up from the current directory
 4. %USERPROFILE%\.resoloop\config.json
 
-URLがなければRESONITE_LINK_URL_MISSINGを返します。設定例は[examples/resoloop.example.json](examples/resoloop.example.json)です。
+If there is no URL, RESONITE_LINK_URL_MISSING is returned. A configuration example is [examples/resoloop.example.json](examples/resoloop.example.json).
 
 ## Quick start
 
-自分のプロジェクトをゼロから開始する手順は[docs/QUICKSTART.md](docs/QUICKSTART.md)にまとめています。今後の実装順は[docs/ROADMAP.md](docs/ROADMAP.md)を参照してください。
+Steps to start your own project from scratch are in [docs/QUICKSTART.md](docs/QUICKSTART.md). For the planned implementation order, see [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ~~~powershell
 resoloop init MyResoniteProject
@@ -116,7 +118,7 @@ resoloop plan content/main.json --json
 resoloop apply content/main.json --json
 ~~~
 
-AIエージェントからは --json を標準にしてください。
+From AI agents, use --json as the standard.
 
 ~~~powershell
 resoloop status --json
@@ -136,27 +138,27 @@ resoloop inspect $slot --members --json
 resoloop slot delete $slot --yes --json
 ~~~
 
-member payloadを省いた小さな観測には`resoloop hierarchy --under Root --depth 1 --include-components --summary --json`を使えます。必要なsubtreeが分かれば`--under`をそのSlotへ絞ります。宣言したSlotのfieldをnative driverへ接続する場合は`$slot-member:crystal.Rotation`、Componentのfieldには`$member:componentKey.MemberName`を使い、接続前にdriverの型を確認します。[宣言形式](docs/DECLARATIVE.md)と[鍛冶屋テストの改善](docs/BLACKSMITH-FEEDBACK.md)を参照してください。
+For small observations without member payloads, you can use `resoloop hierarchy --under Root --depth 1 --include-components --summary --json`. Once you know the subtree you need, narrow `--under` to that Slot. To connect a field of a declared Slot to a native driver, use `$slot-member:crystal.Rotation`; for a Component's field, use `$member:componentKey.MemberName`, and check the driver's type before connecting. See the [declaration format](docs/DECLARATIVE.md) and [improvements from the blacksmith test](docs/BLACKSMITH-FEEDBACK.md).
 
-Reflectionでmemberがlistだと確認できた場合、対応済みのfield/reference要素はJSON arrayで設定できます。たとえばMeshRendererへmaterial providerを割り当てる場合:
+When Reflection confirms that a member is a list, supported field/reference elements can be set with a JSON array. For example, to assign a material provider to a MeshRenderer:
 
 ~~~powershell
 resoloop component set $renderer Materials ('["' + $materialProviderId + '"]') --json
 ~~~
 
-成功出力:
+Success output:
 
 ~~~json
 {"ok":true,"data":{"id":"Reso_...","updated":true}}
 ~~~
 
-自己修正可能な失敗出力（stderr、non-zero exit code）:
+Self-correctable failure output (stderr, non-zero exit code):
 
 ~~~json
 {"ok":false,"error":{"code":"COMPONENT_TYPE_NOT_FOUND","message":"Component type 'Grabbabl' was not found.","context":{"query":"Grabbabl"},"suggestions":["[FrooxEngine]FrooxEngine.Grabbable"]}}
 ~~~
 
-Exit codeは、2=引数、3=設定、4=接続、5=not found、6=validation、7=操作、8=timeout、9=外部ツール失敗です。
+Exit codes are 2=arguments, 3=configuration, 4=connection, 5=not found, 6=validation, 7=operation, 8=timeout, 9=external tool failure.
 
 ## Command reference
 
@@ -173,40 +175,40 @@ Exit codeは、2=引数、3=設定、4=接続、5=not found、6=validation、7=�
 | Flux | flux status/check/build/watch/deploy/deploy-manifest |
 | Diagnostics | doctor, logs |
 
-全オプションは `resoloop help`、事故に関係する詳細は `resoloop help apply` / `resoloop help diff` で確認できます。hierarchyのdefault depthは2、findは8です。大規模worldでは `find --under` / `--direct-children` と `inspect --component` / `--member` を優先し、depth -1は避けてください。削除は --yes 必須で、Root削除は常に拒否されます。statusの `connectionId` はResoniteLink接続ごとの診断情報です。生成コンテンツのcheckpointは `worldSessionId` が一致する場合に保存IDを照合し、ワールドが変わった場合や同一性を確認できない場合は保存したpathやComponentの証拠から再解決します。
+See `resoloop help` for all options, and `resoloop help apply` / `resoloop help diff` for details relevant to avoiding accidents. The default depth of hierarchy is 2, and of find is 8. In large worlds, prefer `find --under` / `--direct-children` and `inspect --component` / `--member`, and avoid depth -1. Deletion requires --yes, and deleting Root is always refused. `connectionId` in status is diagnostic information per ResoniteLink connection. Checkpoints for generated content verify saved IDs when `worldSessionId` matches; when the world has changed or its identity cannot be confirmed, they re-resolve from the saved path and Component evidence.
 
 ## Reflection metadata and caching
 
-Reflectionは `type query --request FILE.json --json` で必要なmemberとenum候補を一括取得できます。要求形式は `schema describe reflection --json` で確認できます。保存した型定義はResonite・ResoniteLinkのバージョンとAdapter/Coreビルドが一致すれば、期限なしでcheck・diff・apply・値変換にも利用します。ローカル接続のポート変更では失効しません。`verified: true` はバージョン一致で信頼した結果も含み、`source: version-cache` と元の観測時刻で区別できます。`--refresh` は実機から更新、`--cache off` はディスクを読み書きせず実機照会、`--cache-dir DIR` は保存先の指定です。MOD/DLL構成を変えた場合は更新してください。ID・現在値・参照先は毎回実環境から確認します。`type check --manifest FILE.json --brief --json` はstrict検証を利用しますが、diff/apply直前の重複チェックは不要です。[設計・実測結果](docs/REFLECTION-EFFICIENCY.md)を参照してください。
+With Reflection, `type query --request FILE.json --json` fetches the needed members and enum candidates in one batch. The request format can be checked with `schema describe reflection --json`. Saved type definitions are also used, without expiry, for check, diff, apply and value conversion as long as the Resonite and ResoniteLink versions and the Adapter/Core build match. A port change of a local connection does not invalidate them. `verified: true` also includes results trusted by version match, which can be distinguished by `source: version-cache` and the original observation time. `--refresh` updates from the live instance, `--cache off` queries the live instance without reading or writing the disk, and `--cache-dir DIR` specifies the storage location. Refresh when you change the MOD/DLL configuration. IDs, current values and reference targets are checked against the live environment every time. `type check --manifest FILE.json --brief --json` uses strict validation, but a duplicate check right before diff/apply is unnecessary. See [design and measured results](docs/REFLECTION-EFFICIENCY.md).
 
 ## Declarative apply
 
-[examples/agent-test.json](examples/agent-test.json)を参照してください。
+See [examples/agent-test.json](examples/agent-test.json).
 
 ~~~powershell
 resoloop diff examples/agent-test.json --brief --report artifacts/plan-01.json --json
 resoloop apply examples/agent-test.json --json
 ~~~
 
-Material、家具、照明、ReflectionMaterial、TouchButtonを含むnestedな実例は[examples/house-world.json](examples/house-world.json)です。
+A nested real example including Material, furniture, lighting, ReflectionMaterial and TouchButton is [examples/house-world.json](examples/house-world.json).
 
 ~~~powershell
 resoloop apply examples/house-world.json --json
 ~~~
 
-schema v1では、top-levelに `schemaVersion: "1"`、`ownership.key`、root `slot.key`が必要です。ownershipごとのstateは既定でproject内の `.resoloop/state/<ownership>.json` に保存され、途中経過もcheckpointされます。このdirectoryは `resoloop init` が生成するignore設定によりversion controlから除外されます。
+Schema v1 requires `schemaVersion: "1"`, `ownership.key` and a root `slot.key` at the top level. State for each ownership is saved by default to `.resoloop/state/<ownership>.json` in the project, and intermediate progress is also checkpointed. This directory is excluded from version control by the ignore settings that `resoloop init` generates.
 
-`children` でSlot階層を宣言できます。SlotとComponentの明示的 `key` はrename、親変更、セッション変更後の再解決に使われます。stable Slotの親変更はIDを維持する`relocate`、stable Componentの親Slot変更は作成・参照再解決・旧Component削除としてplan/applyされます。ResoniteLinkがlist要素を削除できないため、`fields`直下に宣言したlist memberの要素数が実機より少ない既存Componentと、宣言の`type`が変わったkeyのComponentも、同じSlotでの作成・参照再解決・旧Component削除（planの`recreate`）として扱います。syncObject内などの入れ子のlistはこの作り直しの対象外で、短く宣言しても収束は保証されません。同じSlotに同型Componentを複数宣言する場合は、それぞれにkeyが必要です。`identityFields`へ不変な管理memberを指定でき、managed reference topologyもstateへ保存されるため、同型Componentの挿入後も再接続時に誤接続せず再解決できます。`fields`は毎回収束させる値、`initialFields`はComponent新規作成時だけ設定してruntime dataを上書きしない値です（list memberの要素数を減らす再applyや`type`を変える再applyではComponentを作り直すため、初期値に戻ります）。`managedFields`はresoloopが収束させるposition/rotation/scaleを限定し、`preserveWorldTransform`は既存Slotの現在のlocal transform値を保持します。親変更時は`relocationTransform: "local"`が既定で、`"world"`なら旧world transformから新しいlocal transformを計算して以後保持します。装備などでruntime親が変わるitem rootには管理Component証拠と`runtimeRelocatable: true`を宣言できます。保存path消失時は一意な証拠でのみ再解決し、移動中のplan/applyはmutation前に停止します。planのrelocate理由にも選択したpolicyが表示されます。key変更時は`migrateFrom`でworld objectを作り直さずstateを移行できます。fieldから `$slot:key`、`$component:key`、`$member:key.MemberName`、`$asset:key` を参照でき、forward referenceも利用できます。旧 `$ref:key` も互換です。vector、quaternion、colorはJSON array/objectがcanonicalで、従来のcomma stringも互換入力として受理されます。
+`children` declares a Slot hierarchy. Explicit `key`s on Slots and Components are used for re-resolution after renames, parent changes and session changes. A parent change of a stable Slot is planned/applied as an ID-preserving `relocate`, and a parent Slot change of a stable Component as creation, reference re-resolution and deletion of the old Component. Because ResoniteLink cannot delete list elements, an existing Component whose list member declared directly under `fields` has fewer elements than the live instance, and a Component whose key's declared `type` changed, are also handled as creation in the same Slot, reference re-resolution and deletion of the old Component (`recreate` in the plan). Nested lists, such as those inside a syncObject, are out of scope for this recreation, and convergence is not guaranteed even if they are declared shorter. When declaring multiple Components of the same type on the same Slot, each one needs a key. `identityFields` can specify immutable management members, and the managed reference topology is also saved to state, so even after a same-type Component is inserted, re-resolution on reconnect does not connect to the wrong one. `fields` are values converged every time; `initialFields` are values set only when a Component is newly created and do not overwrite runtime data (a re-apply that reduces the element count of a list member or changes `type` recreates the Component, so these return to their initial values). `managedFields` limits which of position/rotation/scale resoloop converges, and `preserveWorldTransform` keeps the current local transform values of an existing Slot. On a parent change, `relocationTransform: "local"` is the default; with `"world"`, a new local transform is computed from the old world transform and kept afterwards. For item roots whose runtime parent changes, such as through equipping, you can declare management Component evidence and `runtimeRelocatable: true`. When the saved path disappears, re-resolution happens only with unique evidence, and plan/apply during movement stops before mutation. The selected policy is also shown in the plan's relocate reason. When a key changes, `migrateFrom` migrates state without recreating the world object. Fields can reference `$slot:key`, `$component:key`, `$member:key.MemberName` and `$asset:key`, and forward references are also available. The old `$ref:key` is also compatible. For vector, quaternion and color, JSON array/object is canonical, and the former comma string is also accepted as compatible input.
 
-`inspect`、`slot`、`component`、`item audit`でもstable selectorを使用できます。例: `resoloop component inspect '$component:controller' --state .resoloop/state/item.json --json`。raw IDは接続単位、stable selectorはstateのpath、型、identity、reference topologyから現在のIDへ再解決されます。
+Stable selectors can also be used with `inspect`, `slot`, `component` and `item audit`. Example: `resoloop component inspect '$component:controller' --state .resoloop/state/item.json --json`. Raw IDs are per connection; stable selectors are re-resolved to the current ID from the state's path, type, identity and reference topology.
 
-preview.10後のsourceではcheckpoint schema 2にSlot名の配列を保存し、`/`・`\`・前後空白を含む名前を保持します。厳密指定の例はPowerShell `resoloop slot inspect 'path:["Root","A/B"," Label "]' --json`です。同名兄弟は初回validationで拒否します。旧stateは次回保存時に移行しますが、旧版CLIはschema 2を読み込めません。宣言schemaは`"1"`のままです。UIXの参照切り替え、checkpoint競合、画像の市松模様の調査は[test14改善記録](docs/UIX-TEST14-FEEDBACK.md)を参照してください。
+The source after preview.10 saves an array of Slot names in checkpoint schema 2, preserving names that contain `/`, `\` or leading/trailing whitespace. An exact-specification example in PowerShell is `resoloop slot inspect 'path:["Root","A/B"," Label "]' --json`. Same-name siblings are rejected in the initial validation. Old state is migrated on the next save, but older CLI versions cannot read schema 2. The declaration schema remains `"1"`. For investigations of UIX reference switching, checkpoint conflicts and checkerboard patterns in images, see the [test14 improvement record](docs/UIX-TEST14-FEEDBACK.md).
 
-include、parameter/variable、prototype/instance、repeat、asset、camera、assertionの仕様は[docs/DECLARATIVE.md](docs/DECLARATIVE.md)にまとめています。house fixtureは3ファイルへ分割し、22個のboxと4本のtable legをprototype化しました。展開結果69 Slot・148 Componentを維持したまま、宣言量は46,178 byteから42,430 byteへ8.1%減っています。
+The specifications of include, parameter/variable, prototype/instance, repeat, asset, camera and assertion are in [docs/DECLARATIVE.md](docs/DECLARATIVE.md). The house fixture was split into 3 files, and 22 boxes and 4 table legs were turned into prototypes. While keeping the expanded result of 69 Slots and 148 Components, the declaration size went from 46,178 bytes to 42,430 bytes, an 8.1% reduction.
 
-`validate` は接続なしのschema・値形状・key・参照検査、`validate --strict` は接続先のruntime Reflectionを使ったComponent/member検査です。`plan` はworldを変更せずcreate/update/no-opを列挙します。既存rootを初めて管理対象へ取り込む場合、inspectとplanで完全一致対象を確認してから一度だけ `--adopt` を付けます。stateがある通常の再適用では不要です。
+`validate` checks schema, value shapes, keys and references without a connection; `validate --strict` checks Components/members using the runtime Reflection of the connected instance. `plan` lists create/update/no-op without changing the world. When bringing an existing root under management for the first time, confirm the exact-match target with inspect and plan, then add `--adopt` just once. It is not needed for normal re-applies when state exists.
 
-`initialFields` に書いた stable selector も、checkpoint の Component 照合条件になります。実行中に別の Component が参照先を変える場合は、駆動元の結線だけを宣言してください。確認済みの駆動元と受け側の参照が同じ宣言にある場合、strict 検証、diff、apply は変更前に停止します。旧 checkpoint の参照条件を外すときは、diff で既存の Component を再利用できることを確認してから apply してください。`observe` と Flux binding は、apply で更新した checkpoint を使います。
+Stable selectors written in `initialFields` also become Component matching conditions for the checkpoint. If another Component changes the reference target at runtime, declare only the wiring of the driving source. When the confirmed driving source and the receiving reference are in the same declaration, strict validation, diff and apply stop before making changes. When removing reference conditions from an old checkpoint, confirm with diff that the existing Component can be reused before running apply. `observe` and Flux binding use the checkpoint updated by apply.
 
 ~~~powershell
 resoloop plan content/main.json --json
@@ -220,23 +222,23 @@ resoloop capture content/main.json --camera main --output artifacts/main.jpg --j
 resoloop test content/main.json --json
 ~~~
 
-applyの最終JSONはstdout、進捗はstderrへ分離されます。plan/diffのJSONは常に全変更を `changes` 配列へ分離し、`--changes-only` / `--creates-only` / `--deletes-only` / `--summary` は `operations` の表示量だけを絞ります。`--prune --yes`はstaleな親Slot配下を1回の親削除へ集約します。機械処理できる進捗が必要なら `--ndjson-progress`、表示を抑えるなら `--quiet` を使います。`--timeout` は各ResoniteLink request、`--command-timeout` はcommand全体のdeadlineです。Ctrl+Cやdeadlineで中断した場合はstate fileと完了件数が報告され、同じapplyで再開できます。
+The final JSON of apply goes to stdout and progress to stderr. The plan/diff JSON always separates all changes into the `changes` array, and `--changes-only` / `--creates-only` / `--deletes-only` / `--summary` only narrow the displayed amount of `operations`. `--prune --yes` consolidates the subtree under a stale parent Slot into a single parent deletion. Use `--ndjson-progress` if you need machine-readable progress, and `--quiet` to suppress the display. `--timeout` is the deadline for each ResoniteLink request, and `--command-timeout` the deadline for the whole command. When interrupted by Ctrl+C or a deadline, the state file and number of completed items are reported, and the same apply can resume.
 
 ### Generated-content labels
 
-resoloop が生成する作業ルートには `FrooxEngine.AI_GeneratedContent` を自動で付与し、`Source` に実行中のツール名とバージョン（例: `[resoloop 0.1.0]`）を記録します。宣言ツリー内の持ち運び・装備用ルートにも同じタグを付与します。
+Work roots generated by resoloop automatically get `FrooxEngine.AI_GeneratedContent`, with the running tool name and version recorded in `Source` (example: `[resoloop 0.1.0]`). Portable and equippable roots in the declaration tree get the same tag.
 
 ### Saved assets and Component recovery
 
-ワールド保存・再読込後は、state の `assetFields` に記録した `$asset:` 宣言が一致する場合、import 済みアセットの `resdb:///` URL を保持します。記録のない旧 state で対応関係を確認できない場合は、変更前に `APPLY_ASSET_MIGRATION_UNVERIFIED` で停止します。アセットの実体を確認し、manifest の asset source に検証済みの保存先 URI（例: `"source": "resdb:///…"`）を明示してから `diff` を再実行してください。変更済みの宣言だけで対応を推測したり、state を削除して検査を回避したりしないでください。フィールド書き込み前に古いアセット対応の証拠を無効化します。書き込みが中断した場合は checkpoint を保持し、同じ manifest で再実行します。
+After a world is saved and reloaded, the `resdb:///` URLs of imported assets are kept when the `$asset:` declarations recorded in the state's `assetFields` match. If an old state without such records cannot confirm the correspondence, apply stops with `APPLY_ASSET_MIGRATION_UNVERIFIED` before making changes. Confirm the actual asset, explicitly set a verified storage URI (example: `"source": "resdb:///…"`) in the manifest's asset source, and then rerun `diff`. Do not guess the correspondence from changed declarations alone, and do not delete state to bypass the check. Evidence of the old asset correspondence is invalidated before writing fields. If a write is interrupted, the checkpoint is kept; rerun with the same manifest.
 
 If the saved Component ID disappears and another same-type Component remains, plan/apply stops with `STABLE_COMPONENT_AMBIGUOUS` before mutation when the world session matches or when the world session is unknown and the observed Slot ID is unchanged. It never adopts that candidate by type or position. Preserve the checkpoint and verify the missing binding; after a deliberate removal, back up state and remove only the confirmed stale Component key so apply can create a new managed Component.
 
-再読込後に参照から Component を探し直すとき、`diff` と `apply` は現在の展開済み宣言にも残る stable selector のメンバーを照合に使います。参照先は前回の checkpoint に保存した値で照合します。照合条件を減らした結果、残っている同型 Component を一意に特定できない場合は、変更前に `STABLE_COMPONENT_AMBIGUOUS` で停止します。更新した宣言を安全に apply した後、その checkpoint で `observe` や Flux binding の参照を解決してください。
+When looking up a Component again from references after a reload, `diff` and `apply` use for matching the members of stable selectors that still remain in the current expanded declaration. Reference targets are matched against the values saved in the previous checkpoint. If, as a result of reducing matching conditions, a remaining same-type Component cannot be uniquely identified, they stop with `STABLE_COMPONENT_AMBIGUOUS` before making changes. After safely applying the updated declaration, resolve the references of `observe` and Flux binding with that checkpoint.
 
 ### List shrink and recreation
 
-ResoniteLink は list の要素を削除できません。`fields` 直下の `MeshRenderer.Materials` などの list member を実機より短く宣言すると、`diff` は `recreate` を示し、apply は同じ Slot で Component を作り直します。宣言の `type` を変えた key も、Component の型はその場で変えられないため同じく作り直します。syncObject 内などの入れ子の list は作り直しの対象外であり、短く宣言しても収束は保証されません。宣言した field で新しい Component を作って list を確かめ、管理 Component の参照を張り替えてから、旧 Component を `--prune` なしで削除します。新しい Component では、`initialFields` は宣言の初期値に、宣言していない member は型の既定値に戻ります。apply が読んだ範囲で、旧 Component を管理 Component の宣言済み参照以外が参照している場合は変更前に `APPLY_LIST_SHRINK_REFERENCED`、runtime が置換先の list を宣言より長いまま残す場合は、旧 Component を削除する前に `APPLY_LIST_SHRINK_NOT_CONVERGED` で停止し、安全に取り消せる置換先だけを削除します。既に参照されている置換先や旧 Component が消えている場合は置換先と checkpoint を残します。中断した作り直しを同じセッションで再開できない場合は変更前に `APPLY_RECREATE_INTERRUPTED` で停止します。エラー固有の `recovery` と suggestions に従い、原因を直さない再実行は避けてください。apply 前の `resoloop test` は、`diff` が `recreate` を計画した場合も現在存在する Component を検査します。
+ResoniteLink cannot delete list elements. If a list member directly under `fields`, such as `MeshRenderer.Materials`, is declared shorter than the live instance, `diff` shows `recreate` and apply recreates the Component in the same Slot. A key whose declared `type` changed is recreated the same way, because a Component's type cannot be changed in place. Nested lists, such as those inside a syncObject, are out of scope for recreation, and convergence is not guaranteed even if they are declared shorter. A new Component is created with the declared fields, the list is verified, the references of managed Components are rewired, and then the old Component is deleted without `--prune`. In the new Component, `initialFields` return to their declared initial values and undeclared members return to the type's default values. Within the range apply has read, if something other than the declared references of managed Components references the old Component, apply stops with `APPLY_LIST_SHRINK_REFERENCED` before making changes; if the runtime leaves the replacement's list longer than declared, apply stops with `APPLY_LIST_SHRINK_NOT_CONVERGED` before deleting the old Component and deletes only replacements that can be safely undone. If the replacement is already referenced or the old Component has disappeared, the replacement and the checkpoint are kept. If an interrupted recreation cannot be resumed in the same session, apply stops with `APPLY_RECREATE_INTERRUPTED` before making changes. Follow the error-specific `recovery` and suggestions, and avoid rerunning without fixing the cause. `resoloop test` before apply inspects the currently existing Component even when `diff` has planned a `recreate`.
 
 ## Existing content import
 
@@ -283,53 +285,53 @@ resoloop capture content/panel.json --frame '$slot:canvas' --view rear --output 
 
 ## Blender modeling
 
-`resoloop blender find`、`blender run SCRIPT.py`、`blender export FILE.blend`で、背景Pythonによるモデル制作からResoniteへのimportまで進められます。BlenderはPATH登録なしでも検出でき、事前に起動しておく必要はありません。同梱の`resonite-blender`スキルは造形、VR向け資源設計、静的meshのUV・法線・texture・materialのimportを扱います。未インストールの場合はユーザーの許可を確認し、CLIが勝手にインストールすることはありません。
+With `resoloop blender find`, `blender run SCRIPT.py` and `blender export FILE.blend`, you can go from modeling with background Python all the way to importing into Resonite. Blender can be detected without being registered on PATH, and it does not need to be running beforehand. The bundled `resonite-blender` skill covers modeling, resource design for VR, and importing UVs, normals, textures and materials of static meshes. If it is not installed, the user's permission is confirmed first; the CLI never installs it on its own.
 
-exportはレビュー可能なapply bundleを新しい出力directoryへ生成します。この時点ではrenderやworldの変更は行いません。
+export generates a reviewable apply bundle into a new output directory. At this point it neither renders nor changes the world.
 
 ~~~powershell
 resoloop blender find --json
 resoloop blender run modeling/model.py --arg=artifacts/prop.blend --json
 resoloop blender export artifacts/prop.blend --output content/prop-v1 --name Prop --parent VERIFIED_PARENT --json
-# 独立した部品・pivotと、対応する直接接続PBR data画像を保持する場合
+# To keep independent parts/pivots and the corresponding directly connected PBR data images
 resoloop blender export artifacts/prop.blend --output content/prop-v2 --name Prop --parent VERIFIED_PARENT --preserve-hierarchy --pack-pbr --json
 resoloop validate content/prop-v1/model.apply.json --strict --json
 resoloop diff content/prop-v1/model.apply.json --state .resoloop/state/prop.json --json
 resoloop apply content/prop-v1/model.apply.json --state .resoloop/state/prop.json --json
 ~~~
 
-`modeling/model.py`は自分のprojectの制作script、`VERIFIED_PARENT`は現在のworldで確認した親Slotに置き換えます。`--preserve-hierarchy`は部品の階層とpivotを保持し、`--pack-pbr`は対応する直接接続のPBR data画像をResonite向けにまとめます。検出pathの上書き、texture packing、対応shader、テスト手順と制約は[Blender workflow](docs/BLENDER.md)を参照してください。
+Replace `modeling/model.py` with your project's modeling script, and `VERIFIED_PARENT` with a parent Slot confirmed in the current world. `--preserve-hierarchy` keeps the part hierarchy and pivots, and `--pack-pbr` packs the corresponding directly connected PBR data images for Resonite. For overriding the detected path, texture packing, supported shaders, test procedures and constraints, see the [Blender workflow](docs/BLENDER.md).
 
-UVを持つn-gonと、生成・編集された画像bufferの現在のpixelに対応しています。Blender 5でも接線計算後にUV座標とrender-activeを先頭にしたチャンネル順を保持します。未修正版でUVが破損したbundleは自動修復されないため、元の`.blend`から新しい出力ディレクトリへ再exportしてください。textureのcolor profileは`resoloop type describe FrooxEngine.StaticTexture2D --member PreferredProfile --json`で実行環境のenumを確認します。item auditが返す外部参照候補と未使用allow指定も確認してください。[制作テストの改善と検証](docs/BLENDER-FEEDBACK.md)に記録があります。
+n-gons with UVs and the current pixels of generated or edited image buffers are supported. Even with Blender 5, the channel order with UV coordinates and render-active first is preserved after tangent computation. Bundles whose UVs were corrupted by an unfixed version are not repaired automatically, so re-export from the original `.blend` into a new output directory. For a texture's color profile, check the runtime environment's enum with `resoloop type describe FrooxEngine.StaticTexture2D --member PreferredProfile --json`. Also check the external reference candidates and unused allow entries returned by item audit. There is a record in [improvements and verification from modeling tests](docs/BLENDER-FEEDBACK.md).
 
-ResoniteはtextureとaudioのファイルをResonite自身のホストで開きます（meshはCLIが内容を送ります）。WindowsのResoniteにWSL2上のDev Containerや別PCからapplyすると、CLIのパスをResoniteが開けず、新規textureの取り込みが`REQUEST_TIMEOUT`（Resoniteは約50秒後に失敗を返すため）か`ASSET_IMPORT_FAILED`で止まります。この構成では`--texture-transfer data`（環境変数`RESOLOOP_TEXTURE_TRANSFER`、`.resoloop.json`の`textureTransfer`）を使うと、CLIが画像を復号して画素を送ります。既定は`file`です。読めない形式は`ASSET_TEXTURE_UNDECODABLE`でワールドを変える前に止まり、audioは`data`でもファイルで取り込むため、plan/diffが`ASSET_AUDIO_FILE_TRANSFER`を警告します。対応形式、エラー、実機での比較は[テクスチャの転送方式](docs/TEXTURE-TRANSFER.md)にあります。
+Resonite opens texture and audio files on Resonite's own host (for meshes, the CLI sends the content). When applying to Resonite on Windows from a Dev Container on WSL2 or from another PC, Resonite cannot open the CLI's path, and importing new textures stops with `REQUEST_TIMEOUT` (because Resonite returns a failure after about 50 seconds) or `ASSET_IMPORT_FAILED`. In this setup, use `--texture-transfer data` (environment variable `RESOLOOP_TEXTURE_TRANSFER`, `textureTransfer` in `.resoloop.json`) so that the CLI decodes the image and sends the pixels. The default is `file`. Unreadable formats stop with `ASSET_TEXTURE_UNDECODABLE` before changing the world, and since audio is imported as a file even with `data`, plan/diff warns with `ASSET_AUDIO_FILE_TRANSFER`. Supported formats, errors and live comparisons are in [texture transfer modes](docs/TEXTURE-TRANSFER.md).
 
-新しいexportはproviderを名前付きSlotへ分け、中断したapplyからの復旧に備えます。既存のroot直下provider配置を保つには`--legacy-root-providers`を使用できます。strict validation、nested SyncObjectの差分、Slot fieldの観測、geometry／partial／pivotのbounds区別は後述の観測・検証手順に従います。[時計塔・戦車テストの改善](docs/CLOCKTOWER-FEEDBACK.md)も参照してください。
+New exports split providers into named Slots to prepare for recovery from an interrupted apply. To keep the existing placement of providers directly under the root, you can use `--legacy-root-providers`. Strict validation, nested SyncObject diffs, observation of Slot fields, and distinguishing geometry/partial/pivot bounds follow the observation and verification procedures described later. See also [improvements from the clock tower and tank tests](docs/CLOCKTOWER-FEEDBACK.md).
 
-制作では要求する見た目を先に満たし、不要な重複などを省いて資源量を調整します。モデル単体の合否にセッション全体のFPSを使わず、モデルに帰属するgeometry、material、画像などを評価します。制作のためにBlenderで最終renderを実行することは必須ではありません。
+In modeling, first meet the required appearance, then adjust the resource amount by omitting unnecessary duplication and the like. Do not use the FPS of the whole session to judge a single model; evaluate the geometry, materials, images and so on attributable to the model. Running a final render in Blender is not required for modeling.
 
 ## UIX authoring
 
-同梱の`resonite-uix`スキルは共有Assets、Layout metrics、fitting、scrolling、入力状態、階層移行を扱います。既存UIX Slotは移動先のComponentを準備してからrelocateし、新しいComponent keyはprune予定のIDを再利用しません。スキルのreference配布と利用者編集の保護は後述のCodex Skillsを参照してください。
+The bundled `resonite-uix` skill covers shared Assets, Layout metrics, fitting, scrolling, input state and hierarchy migration. An existing UIX Slot is relocated after preparing the Components at the destination, and new Component keys do not reuse IDs scheduled for pruning. For skill reference distribution and protection of user edits, see Codex Skills below.
 
 ~~~powershell
 resoloop uix audit '$slot:panel' --state .resoloop/state/panel.json --depth 6 --max-slots 128 --json
 resoloop validate examples/uix-responsive.json --strict --json
 ~~~
 
-UIX auditはread-onlyの部分的な構造観測です。計算後のsizeはunknownのままで、texture/material設定やButton color driverが確認できても画像の読込・描画成功は保証しません。`--strict`はwarningも失敗として扱います。[responsive example](examples/uix-responsive.json)は共有font、等幅card、複数fieldを一時変更して復元するprobeを示します。`set-members`と明示的な展開上限は[宣言形式](docs/DECLARATIVE.md)、検証済みの挙動と残る課題は[UIX feedback](docs/UIX-FEEDBACK.md)を参照してください。
+UIX audit is a read-only partial structural observation. Computed sizes remain unknown, and even if texture/material settings and the Button color driver are confirmed, successful image loading and rendering is not guaranteed. `--strict` treats warnings as failures too. The [responsive example](examples/uix-responsive.json) shows a shared font, equal-width cards, and a probe that temporarily changes multiple fields and restores them. For `set-members` and explicit expansion limits, see the [declaration format](docs/DECLARATIVE.md); for verified behavior and remaining issues, see [UIX feedback](docs/UIX-FEEDBACK.md).
 
-schema 2のexact Slot名保持、同名兄弟・不正assetの事前検証、ライフサイクル変更後の参照再検証、checkpointの単一writerとreaderの共存、市松模様を圧縮設定だけに帰因させない調査結果は[test14改善記録](docs/UIX-TEST14-FEEDBACK.md)にまとめています。
+Preservation of exact Slot names in schema 2, up-front validation of same-name siblings and invalid assets, reference re-verification after lifecycle changes, coexistence of a single checkpoint writer with readers, and investigation results that do not attribute checkerboard patterns solely to compression settings are collected in the [test14 improvement record](docs/UIX-TEST14-FEEDBACK.md).
 
-### 構造レシピと要約出力
+### Structural recipes and summary output
 
-`uix recipe list`、`uix recipe describe NAME`、`uix recipe export NAME --output NEW_FILE.json`は接続不要です。button・boolean-state・scroll-content・value-state・text-input・toggle・choice・sliderを通常のprototypeとして配布します。色、形、文字、寸法、押下表現を固定せず、引数と接続口で利用側の任意の構成と接続します。choiceのselected出力からタブ、bool状態から開閉パネルも構成できます。[接続例と制約](skills/codex/resonite-uix/references/recipes.md)、[検証雛形](skills/codex/resonite-uix/references/control-verification.md)を参照してください。dropdownのフォーカス・外側クリック・キーボード操作は追加の実装が必要です。
+`uix recipe list`, `uix recipe describe NAME` and `uix recipe export NAME --output NEW_FILE.json` require no connection. button, boolean-state, scroll-content, value-state, text-input, toggle, choice and slider are distributed as ordinary prototypes. They do not fix color, shape, text, dimensions or press feedback; through arguments and ports they connect to whatever structure the consumer builds. Tabs can be built from choice's selected output, and open/close panels from a bool state. See [connection examples and constraints](skills/codex/resonite-uix/references/recipes.md) and the [verification template](skills/codex/resonite-uix/references/control-verification.md). Dropdown focus, outside clicks and keyboard operation require additional implementation.
 
-`--brief`を付けたdiff/planは変更対象・理由を一度だけ出力し、`--summary --brief`なら件数のみになります。UIX auditはSlot観測の全件列挙を省き、問題・打切り・partial状態を保持します。testは失敗または構造確認のみのケースを表示します。applyの進捗は抑制しますが、`--ndjson-progress`の明示指定は維持します。未対応の結果型は従来のdataを返します。
+diff/plan with `--brief` outputs the change targets and reasons only once, and `--summary --brief` gives only counts. UIX audit omits the full enumeration of Slot observations while keeping problems, truncation and partial status. test shows failures or structural-check-only cases. apply progress is suppressed, but an explicit `--ndjson-progress` is still honored. Unsupported result types return the usual data.
 
-`--report NEW_FILE.json`は省略前の成功/エラーJSONを保存します。既存ファイルを拒否し、接続/変更前に出力先を確保します。brief/report利用時は`--json`なしでもJSON出力になります。通常のJSON形式は変更しません。既存の`--summary`単独では従来どおりchanges配列が残ります。
+`--report NEW_FILE.json` saves the success/error JSON before abbreviation. It refuses existing files and secures the output destination before connecting or changing anything. When using brief/report, the output is JSON even without `--json`. The normal JSON format does not change. With the existing `--summary` alone, the changes array remains as before.
 
-diff/planはofflineとruntime Reflectionの検証を内部で実行します。通常の変更ループでvalidateの両モードを先に重ねる必要はありません。単独validateはオフライン作業や診断用に維持し、apply直前の再検証も維持します。要約表示によって検証・観測範囲や削除の`--yes`要件は変わりません。
+diff/plan internally runs both offline and runtime Reflection validation. In the normal change loop, there is no need to run both validate modes beforehand. Standalone validate remains for offline work and diagnosis, and re-validation right before apply also remains. Summary display does not change the validation/observation scope or the `--yes` requirement for deletion.
 
 ### Direct recipes and batched observation
 
@@ -349,15 +351,15 @@ Batch known managed fields with `resoloop observe '$member:state.Value' '$member
 
 ## Flux-SDK
 
-処理を実装する前に、目的に合う既存ComponentをReflectionで確認します。直接的で読みやすく実現できるならComponentを優先し、Componentでは実現できない処理や回りくどい構成になる部分にはFluxを使います。併用も可能です。Slot数・Component数に加え、同期範囲、出力の制御権、後からの読みやすさを比較します。[明るさスライダーの比較と評価](docs/PROTOFLUX-BRIGHTNESS-STUDY.md)に具体例を記録しています。
+Before implementing behavior, use Reflection to check for existing Components that fit the purpose. If it can be achieved directly and readably, prefer Components; use Flux for behavior that Components cannot achieve or that would require a roundabout structure. Combining both is also possible. Compare not only Slot and Component counts but also the sync scope, who controls the output, and readability later on. A concrete example is recorded in [comparison and evaluation of a brightness slider](docs/PROTOFLUX-BRIGHTNESS-STUDY.md).
 
-[遅延して閉じるドア](docs/DELAYED-DOOR-STUDY.md)は、押下時の期限書き込みと表示にComponent、時刻の加算・比較に7ノード、ホスト限定の起動時初期化に5ノードのFluxを使う併用例です。再操作では期限を上書きし、古い閉鎖処理を残しません。保存期限とワールド時刻の寿命を揃えるため、起動時に期限を0へ戻します。実機での時間経過プローブと、未確認の操作・同期・保存再読込を分けて記録しています。
+The [delayed-closing door](docs/DELAYED-DOOR-STUDY.md) is a combined example that uses Components for writing the deadline on press and for display, 7 Flux nodes for adding and comparing time, and 5 Flux nodes for host-only initialization at startup. Operating it again overwrites the deadline and leaves no stale closing process behind. To align the lifetimes of the saved deadline and world time, the deadline is reset to 0 at startup. Live time-elapse probes are recorded separately from unverified operation, sync and save/reload.
 
-[慣性マーカー](docs/INERTIAL-MARKER-STUDY.md)は、LocalUpdateで継続計算する対照例です。操作設定を共有し、各ユーザーのStoreで速度・位置を積分してローカル表示をDriveします。操作・表示はComponent、運動計算とホスト限定の初期化は別々のFluxにしています。
+The [inertial marker](docs/INERTIAL-MARKER-STUDY.md) is a contrasting example of continuous computation in LocalUpdate. It shares the operating settings, integrates velocity and position in each user's Store, and Drives the local display. Operation and display use Components, while motion computation and host-only initialization are separate Flux modules.
 
-[使用者が計算する共有版](docs/SHARED-INERTIAL-MARKER-STUDY.md)では、STARTを押した使用者をUpdateに指定し、位置・速度を共有フィールドへWriteします。同じ運動でも目的によって実行者と状態の置き場所が変わる比較例です。操作は誰でも可能で、ユーザーから複数人試験で問題なしとの評価を受けました。参加・退出や保存再読込など個別条件の実施範囲は評価記録で区別しています。
+In the [shared version computed by the user](docs/SHARED-INERTIAL-MARKER-STUDY.md), the user who pressed START is assigned to Update, and the position and velocity are Written to shared fields. It is a comparison example where the same motion places the executor and the state differently depending on the purpose. Anyone can operate it, and a user evaluated it as having no problems in a multi-user test. The evaluation record distinguishes the extent to which individual conditions, such as joining/leaving and save/reload, were exercised.
 
-[順序が必要な試行カウンター](docs/ORDERED-ATTEMPT-STUDY.md)は、条件付きWriteを試した後、成功・スキップ・失敗のいずれでも試行を記録する対照例です。2つの処理をつなぐSequenceを1個だけ使い、記録やリセットの依存するWriteは`bind _uniqueName = (Target <- value).OnWritten;`で接続します。6ケースの実機プローブと、実際のボタン操作の評価を分けて記録しています。
+The [attempt counter that needs ordering](docs/ORDERED-ATTEMPT-STUDY.md) is a contrasting example that, after trying a conditional Write, records the attempt whether it succeeded, was skipped or failed. It uses only one Sequence to connect the two processes, and Writes that recording and reset depend on are connected with `bind _uniqueName = (Target <- value).OnWritten;`. Live probes of 6 cases and an evaluation with actual button operation are recorded separately.
 
 ~~~powershell
 dotnet tool install --global Papaltine.FluxSDK --version 1.11.0
@@ -373,80 +375,80 @@ resoloop flux deploy-manifest examples/flux/resoloop.flux.json --json
 resoloop flux watch examples/flux/resoloop.flux.json --json
 ~~~
 
-`.pg`に対するbuild/check/watchは既存Flux-SDK CLIをラップします。`flux node search/describe`はFlux-SDKの通常metadata出力を、同名nodeをfull identity別に保持したversioned catalogへcacheします（1.9.0の`froox-docs --json`は同名keyで失敗するため使用しません）。`flux validate-manifest`は接続せずにJSON shape、source、dependency、module portとbindingの一対一対応を検査します。JSON module manifestに対するwatchは依存順に成功buildだけを再deployします。`$slot:key` parentはworld stateから現在session向けに検証・再解決されます。moduleの `bindings` ではFlux input名を `mode: "source"`、output名を `mode: "drive"` として `$slot:key` / `$component:key` / `$member:key.MemberName` へ接続できます。driveはmember targetだけを受け付けます。明示したCLI `--state` はcurrent directory基準、manifest内の`worldState`、`source`、`deployState`はmanifest基準です。Fluxの`int`/`int32`/`System.Int32`、`bool`/`System.Boolean`などのscalar aliasは同じ型として照合します。IDはworld stateのcomponent index、管理member、`identityFields`を使って再解決されます。source signatureの未結線port、方向・型不一致、Flux-SDK 1.9.xのinterface global inputはbuild/deploy前に、build成功後の0 nodeはdeploy前に構造化エラーになります。deployはFlux-SDK 1.11 の Loader.Deployを利用し、deploy先の`parentSlotId`と、再観測した実module childの`moduleSlotIdBefore` / `moduleSlotIdAfter`、解決済みbinding、checkpoint recoveryを返します。`doctor`は最小check/build probeでmanaged-dataの明示pathまたは自動発見が実際に成功するか確認します。
+build/check/watch on `.pg` wrap the existing Flux-SDK CLI. `flux node search/describe` caches Flux-SDK's normal metadata output into a versioned catalog that keeps same-name nodes separate by full identity (1.9.0's `froox-docs --json` fails on same-name keys, so it is not used). `flux validate-manifest` checks, without connecting, the JSON shape, sources, dependencies, and the one-to-one correspondence between module ports and bindings. watch on a JSON module manifest redeploys only successful builds in dependency order. A `$slot:key` parent is verified and re-resolved for the current session from world state. In a module's `bindings`, Flux input names can be connected with `mode: "source"` and output names with `mode: "drive"` to `$slot:key` / `$component:key` / `$member:key.MemberName`. drive accepts only member targets. An explicit CLI `--state` is relative to the current directory, while `worldState`, `source` and `deployState` in the manifest are relative to the manifest. Flux scalar aliases such as `int`/`int32`/`System.Int32` and `bool`/`System.Boolean` are matched as the same type. IDs are re-resolved using world state's component index, managed members and `identityFields`. Unwired ports in the source signature, direction/type mismatches, and Flux-SDK 1.9.x interface global inputs become structured errors before build/deploy, and 0 nodes after a successful build becomes a structured error before deploy. deploy uses Flux-SDK 1.11's Loader.Deploy and returns the deploy destination's `parentSlotId`, the re-observed actual module child's `moduleSlotIdBefore` / `moduleSlotIdAfter`, resolved bindings and checkpoint recovery. `doctor` uses minimal check/build probes to confirm that the explicit managed-data path or auto-discovery actually succeeds.
 
-Flux-SDK 1.11 は宣言名に `.pg` を付けたスロットを作成します（例 `ResoLoopHello.pg`）。同じ親に 1.9 形式の `ResoLoopHello` が残っている場合、二重に実行されるのを防ぐためデプロイ前に停止します。既存のスロットと配線を確認し、古いモジュールを移行してから再実行してください。
+Flux-SDK 1.11 creates a slot named with `.pg` appended to the declared name (example `ResoLoopHello.pg`). If a 1.9-style `ResoLoopHello` remains under the same parent, deployment stops beforehand to prevent double execution. Check the existing slot and wiring, migrate the old module, and then rerun.
 
-`resoloop doctor --library-path DIR --json` で DLL の探索先を指定できます。`resonite-managed-data` のプローブが失敗したら、メッセージに出た DLL と探索先を確認してください。SDK の全文が必要な場合は、同じ SDK・環境・実効パスで実在する小さな `.pg` に対して `resoloop flux check <file.pg> --json` を実行し、失敗時の `error.context.stdout` と `error.context.stderr` を読みます。`doctor --project DIR` を使った場合は、DIR に移動するか、実効の `--library-path` を絶対パスで渡してください。
+`resoloop doctor --library-path DIR --json` specifies where to search for DLLs. If the `resonite-managed-data` probe fails, check the DLL and search location shown in the message. If you need the SDK's full output, run `resoloop flux check <file.pg> --json` on a small existing `.pg` with the same SDK, environment and effective path, and read `error.context.stdout` and `error.context.stderr` on failure. If you used `doctor --project DIR`, move to DIR or pass the effective `--library-path` as an absolute path.
 
 #### Flux managed data and catalog
 
-`flux node search` と `flux node describe` は、`--library-path DIR` または設定で明示したディレクトリについて、SDK 版、解決したディレクトリ、および直下にある `.dll` の名前・解決したリンク先・サイズ・最終更新日時（UTC）を使ってキャッシュを選びます。拡張子の大小文字は問いません。これらの値が変わるファイルの置換・追加・削除やリンク先の変更では再生成します。生成した結果は、DLL の状況が引き続き一致したときに保存します。`FLUX_NODE_CATALOG_INPUTS_CHANGED` が出たら、DLL の更新が終わってから同じコマンドを実行してください。
+For a directory explicitly given with `--library-path DIR` or in the configuration, `flux node search` and `flux node describe` select the cache using the SDK version, the resolved directory, and the name, resolved link target, size and last-modified time (UTC) of each `.dll` directly in it. The case of the extension does not matter. Replacing, adding or deleting files, or changing link targets, in ways that change these values triggers regeneration. Generated results are saved when the DLL state still matches. If `FLUX_NODE_CATALOG_INPUTS_CHANGED` appears, run the same command after the DLL update has finished.
 
-同じパス、サイズ、記録時刻を持つ差し替えや、SDK が設定ディレクトリ外から読み込む DLL は、この指紋で検知できないことがあります。再生成するには `resoloop flux node search QUERY --library-path DIR --refresh` を使います。SDK が自動探索した DLL のパスと一覧は取得できないため、自動探索時と指紋を確定できないときは毎回生成し、永続キャッシュのパスは表示しません。
+Replacements with the same path, size and recorded time, and DLLs the SDK loads from outside the configured directory, may not be detected by this fingerprint. To regenerate, use `resoloop flux node search QUERY --library-path DIR --refresh`. Because the paths and list of DLLs the SDK auto-discovered cannot be obtained, the catalog is generated every time for auto-discovery and whenever the fingerprint cannot be determined, and no persistent cache path is shown.
 
-`doctor` の `flux-node-comparison` は任意の警告項目です。接続先の Resonite 版は `resonite-connection` に表示し、ローカルの項目には設定した DLL パス、読める `Build.version`、代表 DLL の属性を表示します。DLL と版ファイルは別々にコピーできるため、表示された値から DLL の新旧や互換性は判定できません。同じ範囲の完全なノード一覧を接続先から取得できると確認できていないため、比較結果は理由付きの未判定になります。
+`flux-node-comparison` in `doctor` is an optional warning item. The connected Resonite version is shown in `resonite-connection`, and the local item shows the configured DLL path, a readable `Build.version`, and the attributes of a representative DLL. Because DLLs and version files can be copied separately, the displayed values cannot determine whether DLLs are newer or older or whether they are compatible. Since it has not been confirmed that a complete node list of the same scope can be obtained from the connected instance, the comparison result is undetermined with a reason.
 
-弾、標的、エフェクトなど多数の同型オブジェクトは、各templateへ完全なFlux graphを複製せず、template側を不可避なDriverやadapterだけに留めます。instance stateは`Projectile/Active`のような型付き・名前空間付きDynamicVariableへ置き、上限付きpoolを1つのcontroller moduleから走査、確保、更新、完全reset、再利用します。これによりpool数を増やしてもProtoFlux module数とdeploy costが比例増加しません。[PooledProjectiles.pg](examples/flux/PooledProjectiles.pg)と[manifest](examples/flux/pooled-projectiles.flux.json)が最小例です。
+For many same-type objects such as bullets, targets and effects, do not duplicate the full Flux graph into each template; keep the template side to the unavoidable Drivers and adapters. Instance state goes in typed, namespaced DynamicVariables such as `Projectile/Active`, and a single controller module scans, allocates, updates, fully resets and reuses a bounded pool. This way, increasing the pool size does not proportionally increase the number of ProtoFlux modules or deploy cost. [PooledProjectiles.pg](examples/flux/PooledProjectiles.pg) and its [manifest](examples/flux/pooled-projectiles.flux.json) are a minimal example.
 
-`flux deploy-manifest`の再実行では、source/依存hashと各binding名・方向・実際の接続先を確認し、一致すればワールド再読込後もmoduleを保持します。IDが同じでも配線を観測し、入れ替わった接続や曖昧な構造をno-opにはしません。`moduleSlotIdBefore` / `moduleSlotIdAfter`と各moduleの`reason`で結果を確認してください。0.2.0のbinding付きstateからは一度再deployが必要です。検証不能な構造も再deployになるため、保持したいruntime stateがある場合は退避してから実行します。[判定と互換性の詳細](docs/DECLARATIVE.md)を参照してください。
+When `flux deploy-manifest` is rerun, it checks source/dependency hashes and each binding's name, direction and actual connection target, and if they match, keeps the module even after a world reload. Even when the ID is the same, it observes the wiring and does not treat swapped connections or ambiguous structures as no-op. Check the result with `moduleSlotIdBefore` / `moduleSlotIdAfter` and each module's `reason`. State with bindings from 0.2.0 requires one redeploy. Structures that cannot be verified are also redeployed, so if there is runtime state you want to keep, back it up before running. See [details of the decision and compatibility](docs/DECLARATIVE.md).
 
-保存・配布するGrabbableは、保存前に参照閉包を監査できます。
+Grabbables to be saved or distributed can have their reference closure audited before saving.
 
-`AudioClipPlayer.playback`などのSyncPlayback memberは型情報を保持するため、`in Rain: SyncPlayback element`へ`$member:player.playback`で接続できます。PlaybackノードがIPlayableを要求する場合は、Reflectionで実装を確認したうえで`ObjectCast<SyncPlayback,IPlayable>`を使います。
+SyncPlayback members such as `AudioClipPlayer.playback` keep their type information, so they can be connected to `in Rain: SyncPlayback element` with `$member:player.playback`. When a Playback node requires IPlayable, confirm the implementation with Reflection and then use `ObjectCast<SyncPlayback,IPlayable>`.
 
 ~~~powershell
 resoloop item audit Root/ResoLoop_Test_Teleporter --strict --json
 resoloop tool audit '$slot:tool-root' --state .resoloop/state/tool.json --depth 16 --json
 ~~~
 
-`item audit`はroot以下のSlot、Component、member IDを閉包として収集し、外部参照をrequired world element、Flux external、runtime context、明示許可へ分類します。保存後に切れる参照は`ITEM_NOT_PORTABLE`、runtime contextはwarningです。意図した依存だけを`--allow-external`で許可し、Flux moduleとbinding targetもGrabbable root内へ置いてください。
+`item audit` collects Slot, Component and member IDs under the root as a closure, and classifies external references into required world element, Flux external, runtime context and explicit allow. References that break after saving are `ITEM_NOT_PORTABLE`, and runtime context is a warning. Allow only intended dependencies with `--allow-external`, and place Flux modules and binding targets inside the Grabbable root as well.
 
-engine既定shader/font/materialのようにsession IDが変わる意図的な外部依存は、監査結果を確認したうえで`--allow-external-role TextRenderer:Font`のような正確な`Component:MemberPath`で許可できます。これはengine既定を型だけで推測せず、レビュー済みの参照roleをstableに許可する仕組みです。
+Intentional external dependencies whose session IDs change, such as engine-default shaders/fonts/materials, can be allowed after reviewing the audit result with an exact `Component:MemberPath` such as `--allow-external-role TextRenderer:Font`. This mechanism allows reviewed reference roles stably, rather than guessing engine defaults from the type alone.
 
-roleは単純型名、`Namespace.Type`、`[Assembly]Namespace.Type`、正確なComponent IDに対応します。型指定は一致する全Component、ID指定はそのsessionの1個だけが対象です。`externalRoleCandidates`から対象確認済みの完全修飾roleを選び、`unmatchedExternalRoles`／`ITEM_ALLOW_ROLE_UNUSED`で無効な指定を確認してください。未使用指定はwarningとなりstrict監査に失敗します。外部shaderの自動許可は行いません。
+A role can be a simple type name, `Namespace.Type`, `[Assembly]Namespace.Type` or an exact Component ID. A type specification targets all matching Components; an ID specification targets only that one in the session. Choose a fully qualified role whose target you have confirmed from `externalRoleCandidates`, and check for invalid specifications with `unmatchedExternalRoles` / `ITEM_ALLOW_ROLE_UNUSED`. Unused specifications become warnings and fail a strict audit. External shaders are never allowed automatically.
 
-enumなどの非Component型はassembly名が必要な場合があります。`type describe COMPONENT --member FIELD --json`はReflectionのvalueTypeを使用し、Nullableを解除して型定義・enum値を返します。例は`FrooxEngine.StaticTexture2D --member PreferredProfile`です。assemblyや数値を推測する必要はありません。
+Non-Component types such as enums may require the assembly name. `type describe COMPONENT --member FIELD --json` uses Reflection's valueType, unwraps Nullable, and returns the type definition and enum values. An example is `FrooxEngine.StaticTexture2D --member PreferredProfile`. There is no need to guess assemblies or numeric values.
 
-`tool audit`はRawDataTool.TipReference、左右GripPoseReference.HandSide、および各poseのlocal Z+とtip方向の内積を検査します。geometryが合格してもPrimary actionのruntime smoke checkは別途必要です。
+`tool audit` checks RawDataTool.TipReference, the left and right GripPoseReference.HandSide, and the dot product of each pose's local Z+ and the tip direction. Even if the geometry passes, a runtime smoke check of the Primary action is needed separately.
 
 ## Codex Skills
 
-skills/codexには次のworkflow Skillがあります。
+skills/codex contains the following workflow Skills.
 
-- resonite-build: 観測から編集・Reflection・検証・修正までの統合ループ
-- resonite-uix: 共有Assets、Layout、入力・状態保持、UIX階層移行と見た目の検証
-- resonite-debug: read-first診断
-- resonite-inspect: コンテキストを浪費しない観測
-- resonite-blender: Blenderの検出・背景Python制作・VR資源設計・mesh/UV/texture/materialのimport。[制作手順とCLI例](docs/BLENDER.md)
+- resonite-build: integrated loop from observation through editing, Reflection, verification and fixing
+- resonite-uix: shared Assets, Layout, input and state retention, UIX hierarchy migration and visual verification
+- resonite-debug: read-first diagnostics
+- resonite-inspect: observation that does not waste context
+- resonite-blender: Blender detection, background Python modeling, VR resource design, and mesh/UV/texture/material import. [Modeling procedure and CLI examples](docs/BLENDER.md)
 - resonite-flux: ProtoGraph check/build/deploy
 
-`resoloop init` はResoniteコンテンツproject限定のskillsとして、対象projectの `.agents/skills/` へこれらを自動的にインストールします。
+`resoloop init` automatically installs these into the target project's `.agents/skills/` as skills limited to Resonite content projects.
 
 ~~~powershell
 resoloop init .
 resoloop skills sync --check
-# 更新が必要で、利用者編集との競合がないことを確認後
+# After confirming an update is needed and there is no conflict with user edits
 resoloop skills sync --update
 ~~~
 
-`resoloop init`はskill内容と配布hashを`.agents/skills/.resoloop-bundled.json`へ記録します。`skills sync --check`はread-onlyで差分を検査し、`--update`は現在内容が前回配布hashと一致する未編集skillだけを更新します。利用者編集またはlockのない未知内容は`SKILL_SYNC_CONFLICT`で全更新前に停止します。Codexはcurrent directoryからrepository rootまでの `.agents/skills/` を読み込むため、このskillsは対象project内でだけ利用されます。CLI commandはprimitive、Skillはworkflowです。
+`resoloop init` records skill contents and distribution hashes in `.agents/skills/.resoloop-bundled.json`. `skills sync --check` inspects differences read-only, and `--update` updates only unedited skills whose current contents match the previous distribution hash. User edits or unknown contents without a lock stop with `SKILL_SYNC_CONFLICT` before any update. Codex reads `.agents/skills/` from the current directory up to the repository root, so these skills are used only within the target project. CLI commands are primitives; Skills are workflows.
 
-同梱スキルはreferencesもfile単位でhash追跡します。lock schema 2の`files`へ移行し、schema 1の`skills`も読み込めます。referenceを利用者が編集した場合も全件preflightで保護し、欠損fileは復旧します。
+Bundled skills also track references by hash per file. The lock migrates to `files` in lock schema 2, and schema 1's `skills` can still be read. Even when the user has edited a reference, it is protected by a full preflight, and missing files are restored.
 
 ## Plugins
 
-プラグインは、1つのprojectにコマンド、スキル、UIXレシピ、toolsの検査を追加するパッケージです。プラグインに対応したResoLoopでは、`resoloop help`に`plugin install`の行があります。行が無い場合は、sourceからbuildしてください。
+A plugin is a package that adds commands, skills, UIX recipes and tools checks to one project. In ResoLoop versions that support plugins, `resoloop help` has a `plugin install` line. If the line is missing, build from source.
 
-| 機能 | コマンド |
+| Feature | Command |
 |---|---|
-| 導入・一覧・削除 | `plugin install SOURCE [--ref GIT_REF]`、`plugin list`、`plugin remove NAME --yes`（`data/` も削除） |
-| プラグインのコマンド | `resoloop [--project DIR] COMMAND [ARGUMENTS...]`（コマンド名より後ろの引数はプラグインへそのまま渡す） |
-| スキルの配布 | `init`、`skills sync` が `.agents/skills/<skill>/` へコピー（結果はテキスト出力に出ないため、`--json` の `plugins` を見る） |
-| UIXレシピ | `uix recipe list/describe/export`、宣言の `$recipe` が `PLUGIN:RECIPE` を受け付ける |
-| toolsの検査 | `doctor --project DIR` が指定先の接続設定を使い、プラグインの検査結果を `plugin:<plugin-name>:<tool-name>` の項目で報告 |
+| Install, list, remove | `plugin install SOURCE [--ref GIT_REF]`, `plugin list`, `plugin remove NAME --yes` (also deletes `data/`) |
+| Plugin commands | `resoloop [--project DIR] COMMAND [ARGUMENTS...]` (arguments after the command name are passed to the plugin as is) |
+| Skill distribution | `init` and `skills sync` copy to `.agents/skills/<skill>/` (the result does not appear in text output, so check `plugins` in `--json`) |
+| UIX recipes | `uix recipe list/describe/export`; `$recipe` in a declaration accepts `PLUGIN:RECIPE` |
+| tools checks | `doctor --project DIR` uses the connection settings of the given directory and reports plugin check results as `plugin:<plugin-name>:<tool-name>` items |
 
-詳しくは[プラグインのガイド](https://github.com/orange3134/resoloop/blob/main/docs/PLUGINS.ja.md)と[最小の例](https://github.com/orange3134/resoloop/tree/main/examples/plugins/hello)を参照してください。
+For details, see the [plugin guide](https://github.com/orange3134/resoloop/blob/main/docs/PLUGINS.md) and the [minimal example](https://github.com/orange3134/resoloop/tree/main/examples/plugins/hello).
 
 ## Tests
 
@@ -458,60 +460,60 @@ $env:RESONITE_LINK_URL="ws://localhost:12449"
 dotnet test tests/RLoop.IntegrationTests/RLoop.IntegrationTests.csproj --filter Category=Integration
 ~~~
 
-Integration testは一意なResoLoop_Test_Integration_* Slotだけを作り、finallyでcleanupします。既存ユーザーコンテンツは操作しません。
+Integration tests create only unique ResoLoop_Test_Integration_* Slots and clean them up in finally. They do not touch existing user content.
 
 ## Logs and troubleshooting
 
-resoloop logsはResonite内部の非公開APIへ依存せず、設定されたファイルまたはdirectoryの最新.logをtailします。
+resoloop logs does not depend on Resonite's internal private APIs; it tails the latest .log in the configured file or directory.
 
 ~~~powershell
 $env:RESONITE_LOG_PATH="C:\path\to\Resonite\Logs"
 resoloop logs --tail 200 --json
 ~~~
 
-- CONNECTION_FAILED: ResoniteLinkがworldで有効か、画面上のportとURLが同じか確認
-- COMPONENT_TYPE_NOT_FOUND: type searchの完全な結果を使う
-- open generic: `resoloop type specialize '[FrooxEngine]FrooxEngine.DynamicValueVariable<>' string` でclosed genericを生成する
-- COMPONENT_MEMBER_NOT_FOUND: type describeでflattened memberを確認
-- VALUE_CONVERSION_FAILED: vector/quaternion/colorはJSON array/objectを優先し、エラーのtarget typeと受理例を確認
-- FLUX_SDK_NOT_FOUND: flux-sdkをglobal toolとして導入、またはRESOLOOP_FLUX_EXECUTABLEを設定
-- Flux type error: RESONITE_MANAGED_DATA_PATHまたは --library-path を確認
+- CONNECTION_FAILED: check that ResoniteLink is enabled in the world and that the port on screen matches the URL
+- COMPONENT_TYPE_NOT_FOUND: use the full result of type search
+- open generic: generate a closed generic with `resoloop type specialize '[FrooxEngine]FrooxEngine.DynamicValueVariable<>' string`
+- COMPONENT_MEMBER_NOT_FOUND: check the flattened members with type describe
+- VALUE_CONVERSION_FAILED: for vector/quaternion/color, prefer JSON array/object, and check the error's target type and accepted examples
+- FLUX_SDK_NOT_FOUND: install flux-sdk as a global tool, or set RESOLOOP_FLUX_EXECUTABLE
+- Flux type error: check RESONITE_MANAGED_DATA_PATH or --library-path
 
 ## In-game screenshots
 
-`capture FILE.json --camera BOOKMARK --output capture.jpg` はブックマークのworld座標・注視点・縦画角と解像度を使って撮影します。manifestを自動applyする操作ではないため、必要なコンテンツを先にapplyしてください。Reflectionで `InteractiveCamera.Capture()` を確認し、専用の `ResoLoop_Test_Capture_*` Slotにカメラを生成します。撮影後は失敗時もそのSlotだけを削除します。既存のカメラは変更しません。
+`capture FILE.json --camera BOOKMARK --output capture.jpg` takes a picture using the bookmark's world coordinates, look-at point, vertical field of view and resolution. It does not apply the manifest automatically, so apply the necessary content first. It confirms `InteractiveCamera.Capture()` with Reflection and creates a camera in a dedicated `ResoLoop_Test_Capture_*` Slot. After capturing, it deletes only that Slot, even on failure. Existing cameras are not changed.
 
 ~~~powershell
 resoloop capture content/main.json --camera main --output artifacts/main.jpg --url ws://localhost:<current-port> --json
 resoloop capture content/main.json --camera main --output artifacts/main.png --screenshots-dir 'C:\Users\YOUR_NAME\Pictures\Resonite' --width 1280 --height 720 --capture-timeout 60 --json
 ~~~
 
-標準の読み取り先は、Resonite本体と同じWindowsのPictures既知フォルダ配下の `Resonite` です。OneDriveリダイレクトがプロセス間で食い違う場合は、OneDrive直下のローカライズされたPictures候補も調べ、既存写真が最も新しい `Resonite` フォルダを自動選択します。保存先が別PCや共有先にある場合だけ、その写真フォルダをローカルから読み取れる `--screenshots-dir` で指定してください。新規フォルダはResoniteの初回書き出しを待ちます。元の写真は残し、完成した画像だけを `--output` へコピーします。PNGがJPEGに変換される設定では `.jpg` を使うか、ResoniteのKeep Original Screenshot Formatを有効にしてください。形式・解像度が違う場合はエラーになります。
+The default read location is `Resonite` under the same Windows Pictures known folder that Resonite uses. If the OneDrive redirection differs between processes, it also checks localized Pictures candidates directly under OneDrive and automatically selects the `Resonite` folder with the newest existing photos. Only when the save location is on another PC or a shared location, specify that photo folder, readable locally, with `--screenshots-dir`. For a new folder, it waits for Resonite's first write. The original photo is kept, and only the completed image is copied to `--output`. If your settings convert PNG to JPEG, use `.jpg` or enable Resonite's Keep Original Screenshot Format. A mismatch in format or resolution is an error.
 
-OneDriveなどで保存先が異なる環境は、環境変数 `RESOLOOP_SCREENSHOTS_DIR` または `.resoloop.json` / `%USERPROFILE%\.resoloop\config.json` の `screenshotsDirectory` に保存先を設定できます。優先順位はCLI → 環境変数 → project設定 → user設定です。[examples/capture.json](examples/capture.json)は原点付近を撮る最小例です。
+In environments where the save location differs, such as with OneDrive, you can set the save location with the environment variable `RESOLOOP_SCREENSHOTS_DIR` or `screenshotsDirectory` in `.resoloop.json` / `%USERPROFILE%\.resoloop\config.json`. The precedence is CLI → environment variable → project settings → user settings. [examples/capture.json](examples/capture.json) is a minimal example that captures the area around the origin.
 
-同じ写真フォルダを使うresoloopの同時撮影は拒否します。撮影中は他のカメラや手動の写真撮影を避けてください。公開APIには撮影要求と保存ファイルを対応付けるIDがないため、撮影前後の新規ファイル差分で検出し、複数候補があれば `CAPTURE_AMBIGUOUS` を返します。画像が届かない場合は `CAPTURE_EXPORT_TIMEOUT`（exit 8）となります。対象ワールドが表示中か、レンダラーが動作しているか、保存先が正しいか確認してください。`--capture-timeout` は書き出し待ち時間、`--command-timeout` は接続・準備を含めた全体の上限です。
+Simultaneous resoloop captures using the same photo folder are refused. Avoid other cameras and manual photo-taking during capture. The public API has no ID that associates a capture request with the saved file, so detection uses the difference in new files before and after capture, and `CAPTURE_AMBIGUOUS` is returned if there are multiple candidates. If no image arrives, the result is `CAPTURE_EXPORT_TIMEOUT` (exit 8). Check that the target world is displayed, that the renderer is running, and that the save location is correct. `--capture-timeout` is the time to wait for the write, and `--command-timeout` is the overall limit including connection and preparation.
 
-成功時は `screenshotAvailable: true`、`format: jpeg` または `png` を返します。併記する `.scene.json` はmanifest上の要約です。オフラインの比較には従来の `--output capture.svg` を使えます。
+On success, it returns `screenshotAvailable: true` and `format: jpeg` or `png`. The accompanying `.scene.json` is a summary based on the manifest. For offline comparison, the former `--output capture.svg` can be used.
 
-`ownership`には一時camera Slotの`parentId`／`slotId`／`slotName`と`cleanupCompleted`を返します。現在はRootへ作成し、exact ID・名前を確認してcleanupします。`scene summary`の`bounds.kind`は`geometry`／`partial`／`pivots`で根拠を区別し、ローカルmesh assetの頂点から外形を取得します。親transform適用後のrest AABBであり、動作中の掃引範囲や衝突形状ではありません。
+`ownership` returns the temporary camera Slot's `parentId` / `slotId` / `slotName` and `cleanupCompleted`. Currently the camera is created under Root and cleaned up after confirming the exact ID and name. `bounds.kind` in `scene summary` distinguishes the basis as `geometry` / `partial` / `pivots`, and obtains the outline from the vertices of local mesh assets. It is the rest AABB after applying parent transforms, not the swept range during motion or the collision shape.
 
-Slotの`--position`／`--scale`／`--rotation`はJSON配列・objectと従来comma形式に対応し、有限値を要求します。例: `resoloop slot update VERIFIED_SLOT --position '[1,2,3]'`。inspectにはSlot自身の`members`とIDも含まれ、item auditはその所有root内のPosition／Rotation fieldなどを内部参照として扱います。
+A Slot's `--position` / `--scale` / `--rotation` accept JSON arrays and objects as well as the former comma format, and require finite values. Example: `resoloop slot update VERIFIED_SLOT --position '[1,2,3]'`. inspect also includes the Slot's own `members` and IDs, and item audit treats Position/Rotation fields and the like within its owning root as internal references.
 
-strict validationはadapterの書込み変換を実行し、Nullable enumを含む不正値をasset import前に検出します。nested SyncObjectは指定された子だけを再帰比較し、省略された既定値を差分にせず、宣言値のdriftは検出します。古いcheckpointにmanifestのidentityFieldsを足すだけでは識別根拠は追加されません。候補と所有範囲を確認して復旧してください。新規Blender exportはproviderを名前付きSlotへ分け、旧root配置には`--legacy-root-providers`を指定できます。
+Strict validation runs the adapter's write conversion and detects invalid values, including Nullable enums, before asset import. Nested SyncObjects are compared recursively only for the specified children; omitted default values are not treated as differences, while drift of declared values is detected. Merely adding the manifest's identityFields to an old checkpoint does not add identification evidence. Confirm the candidates and ownership scope before recovering. New Blender exports split providers into named Slots, and `--legacy-root-providers` can be specified for the old root placement.
 
-撮影の実機テストは `RESOLOOP_RUN_INTEGRATION=1` と `RESOLOOP_RUN_CAPTURE_INTEGRATION=1` の両方を設定して実行します。`RESONITE_LINK_URL` と必要に応じて `RESOLOOP_SCREENSHOTS_DIR` を指定し、`dotnet test tests/RLoop.IntegrationTests --filter FullyQualifiedName~CaptureIntegrationTests` を実行してください。専用Slotは削除されますが、ゲームが保存した写真は写真フォルダに残ります。
+Live capture tests are run with both `RESOLOOP_RUN_INTEGRATION=1` and `RESOLOOP_RUN_CAPTURE_INTEGRATION=1` set. Specify `RESONITE_LINK_URL` and, if necessary, `RESOLOOP_SCREENSHOTS_DIR`, and run `dotnet test tests/RLoop.IntegrationTests --filter FullyQualifiedName~CaptureIntegrationTests`. The dedicated Slot is deleted, but photos saved by the game remain in the photo folder.
 
 ## Known limitations
 
-- ResoniteLink 0.13.1自体がBetaで、breaking changeの可能性があります。
-- applyはschema v1のJSONのみです。operationは非atomicでrollbackはできませんが、操作単位のcheckpointと再実行手順を返します。
-- List更新は公開API上whole-member replacementです。`diff`は要素added/removedを表示してから一括更新します。SyncObject要素は子memberを含む構造値へ正規化して比較します。
-- `capture --output capture.jpg` / `.png` は専用のInteractiveCameraでゲーム内画像を撮影し、ローカルの写真書き出しを読み取ります。Resoniteのレンダラーと写真保存先へのアクセスが必要です。`.svg` は引き続きオフライン投影で、`screenshotAvailable: false` です。
-- logsはLink protocolからのstreamではなく、明示されたローカルlog fileのtailです。
-- runtime probeは `safe: true` と `--probe --yes` の二重許可が必要です。public Reflectionに公開されたSyncMethodを呼ぶ `method` probeに加え、fieldを一時変更してafter assertionをpollし、`finally`で元の値へ戻して復元確認する `set-member` probeを利用できます。公開されないinteractionはstructural-onlyで、test結果の`verification`は`partial`になります。`partial`を実機interaction確認済みとして扱わないでください。
-- ResoniteLink 0.13.1はUIXの`SyncDelegate` memberをComponent definition/update modelへ公開せず、Dynamic Impulse helperと`CallInput.Trigger`も呼び出し可能なSyncMethodとして公開しません。resoloopはraw messageやmember名を推測せず、これらのinteractionをstructural-onlyとして報告します。
-- Flux-SDK 1.9.xのinterface型global input（実機で確認した `IButton global` など）はdeploy前に`FLUX_INTERFACE_GLOBAL_UNSUPPORTED`で拒否します。concrete Componentの`element` inputからmodule内でglobal化するか、Dynamic Impulse bridgeを使用してください。`Slot element` inputの配線は正常動作を確認しています。
+- ResoniteLink 0.13.1 itself is in Beta, and breaking changes are possible.
+- apply supports only schema v1 JSON. Operations are non-atomic and cannot be rolled back, but per-operation checkpoints and rerun procedures are returned.
+- List updates are whole-member replacements in the public API. `diff` shows added/removed elements and then updates them all at once. SyncObject elements are normalized into structured values including child members for comparison.
+- `capture --output capture.jpg` / `.png` takes an in-game image with a dedicated InteractiveCamera and reads the local photo export. It requires the Resonite renderer and access to the photo save location. `.svg` remains an offline projection, with `screenshotAvailable: false`.
+- logs is not a stream from the Link protocol but a tail of an explicitly specified local log file.
+- runtime probes require double permission: `safe: true` and `--probe --yes`. In addition to `method` probes that call SyncMethods exposed in public Reflection, `set-member` probes are available that temporarily change a field, poll the after assertions, and restore the original value in `finally` with a restore check. Interactions that are not exposed are structural-only, and the test result's `verification` becomes `partial`. Do not treat `partial` as confirmation of live interaction.
+- ResoniteLink 0.13.1 does not expose UIX `SyncDelegate` members in the Component definition/update model, and does not expose Dynamic Impulse helpers or `CallInput.Trigger` as callable SyncMethods. resoloop does not guess raw messages or member names, and reports these interactions as structural-only.
+- Flux-SDK 1.9.x interface-typed global inputs (such as `IButton global`, confirmed on a live instance) are rejected before deploy with `FLUX_INTERFACE_GLOBAL_UNSUPPORTED`. Make it global inside the module from a concrete Component's `element` input, or use a Dynamic Impulse bridge. Wiring of `Slot element` inputs has been confirmed to work correctly.
 
 ## Related measurements
 
@@ -522,4 +524,4 @@ strict validationはadapterの書込み変換を実行し、Nullable enumを含�
 
 ## License and upstream notes
 
-ResoniteLinkはMIT、Flux-SDK programmatic integrationはAGPL-3.0-or-laterです。この構成はFlux-SDKへリンクするため、resoloopの配布条件もAGPL-3.0-or-laterとしています。公開インターフェースを中心に実装し、非公開Resoniteソースやデコンパイル結果を同梱していません。
+ResoniteLink is MIT, and the Flux-SDK programmatic integration is AGPL-3.0-or-later. Because this setup links to Flux-SDK, resoloop is also distributed under AGPL-3.0-or-later. The implementation centers on public interfaces, and it does not bundle private Resonite source or decompilation results.

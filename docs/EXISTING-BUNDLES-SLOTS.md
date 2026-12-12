@@ -1,3 +1,5 @@
+[English](EXISTING-BUNDLES-SLOTS.md)｜[日本語](EXISTING-BUNDLES-SLOTS.ja.md)
+
 # Split existing-content bundles and Slot attributes (P1)
 
 ## Split observations, one management boundary

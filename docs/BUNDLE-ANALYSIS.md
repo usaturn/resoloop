@@ -1,3 +1,5 @@
+[English](BUNDLE-ANALYSIS.md)｜[日本語](BUNDLE-ANALYSIS.ja.md)
+
 # Offline bundle analysis and dependency capture
 
 Use imported observations to investigate a port without repeatedly reading Resonite. `bundle` commands accept an imported directory or its `manifest.json`. They verify the original snapshot and all indexed parts; single schema-1/2 snapshots and schema-3 split bundles are supported. They do not overlay requested edits or checkpoint baselines onto observations.

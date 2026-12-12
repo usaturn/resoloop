@@ -1,50 +1,52 @@
-# UIX テスト13の評価と resoloop 改善計画
+[English](UIX-FEEDBACK.md)｜[日本語](UIX-FEEDBACK.ja.md)
 
-2026-09-14。対象は Codex タスク「Create Resonite UIX template」（`01a09ed6-05ff-7440-8435-f393732e69b2`）の全3ターンと、`../rloop-test13/` に残る制作ソース・Reflection・検証JSON・実写。初期制作、操作と共有アセットの修正、レスポンシブ化と利用者フィードバックを追跡した。以下に当初の改善計画と、その後source treeへ実装した範囲・検証結果を記録する。パッケージ公開は未実施。
+# UIX Test 13 Evaluation and resoloop Improvement Plan
 
-## 実装済みの範囲
+2026-09-14. The subject is all 3 turns of the Codex task "Create Resonite UIX template" (`01a09ed6-05ff-7440-8435-f393732e69b2`), plus the authoring sources, Reflection, verification JSON, and real screenshots left in `../rloop-test13/`. We traced the initial build, the fixes to interaction and shared assets, and the responsive conversion and user feedback. Below we record the original improvement plan, and the scope later implemented in the source tree along with its verification results. The package has not been published.
 
-- `resonite-uix`とAssets/Layout/interactionの3 referenceを追加。6スキル＋referencesをinit/syncで配布し、lock schema 2でfile単位のhashを追跡する。schema 1の読込み、未編集更新、利用者編集の全件preflight保護、欠損復旧を回帰試験化した。
-- 管理済みSlotで新Component keyが既存Componentをordinalで流用する不具合を最小テストで再現し修正。現役key・移行元・pruneのID重複は `APPLY_COMPONENT_OWNERSHIP_CONFLICT` として書込み前に拒否する。renameにはmigrateFromを使う。
-- 新規親への移動は、Component作成・field/reference設定が終わった後に実施する。Imageの描画消失をliveで再現し、準備済み親への移動と修正applyで表示・Slot ID保持・再適用0を確認した。中断checkpointからの再開もoffline試験化した。
-- `uix audit`を追加。depth/Slot予算内でLayout、Fitter、Mask、ScrollRect、driverなどの公開fieldを要約し、Graphic競合、Rect欠落、Fitterの寸法供給元欠落、観測打切りを報告する。本文Contentは要約しない。computed sizeはunknown、verificationはpartial。予算は詳細読取りと出力を制限し、各Slotの直下child一覧の通信量までは制限しない。
-- `limits.expandedNodes`（既定10000、上限250000）と展開結果の上限表示を追加。includeも一つのownership/stateと予算を共有し、10 MiB/64 source file制限を保持する。境界・不正値・大規模読込みを試験化した。ローカル単独計測では40,000 Slot、160,005 JSON node、3,897,870 byteの読込みが689 ms、累積managed allocation約256 MBだった。ピーク常駐メモリやruntime applyの性能保証ではない。
-- `set-members` probeを追加。全対象preflight、退避、順次書込み、成功/失敗/cancel時の逆順復元と再読取りを実装した。復元失敗時も他対象の復元を続け、失敗selectorを返す。atomic処理や実入力の検証とは区別する。
-- `examples/uix-responsive.json`を追加。共有font、等幅カード、IgnoreLayout、可変の内容高さ、Mask/ScrollRectと幅＋長文probeを示す。live fixtureで通常/狭幅/長文/末尾/広幅を撮影し、元値の復元、font共有、再apply0を確認した。長短のカードが中央揃えで見えなくならないよう行をTop揃えにした。
+## Implemented scope
 
-実機はユーザー指定の`ws://localhost:3207`、Resonite 2026.9.9.1136 / ResoniteLink 0.13.1.0。実験は一意な`ResoLoop_Test*`内で実施し、finallyでrootのID・名前・親を再観測して削除した。最終画像・観測・削除記録はローカルの`artifacts/uix-final/`に保存した（git対象外）。元テスト13やユーザー制作物は変更していない。
+- Added `resonite-uix` and 3 references for Assets/Layout/interaction. The 6 skills plus references are distributed by init/sync, and lock schema 2 tracks hashes per file. Loading schema 1, updating unedited files, full-preflight protection of user edits, and recovery of missing files are covered by regression tests.
+- Reproduced with a minimal test, and fixed, a bug where a new Component key on a managed Slot reused an existing Component by ordinal. ID overlaps among active keys, migration sources, and prune are rejected before writing as `APPLY_COMPONENT_OWNERSHIP_CONFLICT`. Use migrateFrom for renames.
+- Moving to a new parent is now done after Component creation and field/reference setup are finished. We reproduced the Image rendering loss live, and with a move into a prepared parent and a corrective apply confirmed the display, preservation of Slot IDs, and a re-apply of 0. Resuming from an interrupted checkpoint is also covered by an offline test.
+- Added `uix audit`. Within a depth/Slot budget it summarizes public fields of Layout, Fitter, Mask, ScrollRect, drivers, and so on, and reports Graphic conflicts, missing Rects, Fitters lacking a size source, and observation truncation. It does not summarize body Content. computed size is unknown and verification is partial. The budget limits detailed reads and output; it does not limit the traffic for listing each Slot's direct children.
+- Added `limits.expandedNodes` (default 10000, maximum 250000) and a display of the expansion result's limit. includes also share a single ownership/state and budget, and the 10 MiB / 64 source file limits are kept. Boundaries, invalid values, and large loads are tested. In a standalone local measurement, loading 40,000 Slots, 160,005 JSON nodes, and 3,897,870 bytes took 689 ms with about 256 MB of cumulative managed allocation. This is not a guarantee of peak resident memory or runtime apply performance.
+- Added the `set-members` probe. It implements preflight of all targets, saving, sequential writes, and on success/failure/cancel restoration in reverse order followed by re-reading. Even if a restoration fails it continues restoring the other targets and returns the failed selectors. This is distinct from atomic processing or real-input verification.
+- Added `examples/uix-responsive.json`. It shows a shared font, equal-width cards, IgnoreLayout, variable content height, Mask/ScrollRect, and width plus long-text probes. With a live fixture we captured normal/narrow/long-text/end/wide cases and confirmed restoration of original values, font sharing, and a re-apply of 0. Rows were set to Top alignment so that long and short cards would not be hidden by center alignment.
 
-今後の範囲は、複数manifest間のexported stable参照、部品依存閉包の抽出、区切り文字を含むSlot path、ローカルfont import、Text/Mask移行と入力状態の追加fixture、保存再取出しと複数ユーザー検証。公開APIでcomputed Rectを得られず、宣言寸法で代用していない。サンプルのfontは外部URLを使い、font binaryの同梱・可搬性保証は行っていない。
+The real environment was the user-specified `ws://localhost:3207`, Resonite 2026.9.9.1136 / ResoniteLink 0.13.1.0. Experiments ran inside a unique `ResoLoop_Test*`, and in finally the root's ID, name, and parent were re-observed before deletion. Final images, observations, and deletion records were saved locally in `artifacts/uix-final/` (not tracked by git). The original Test 13 and the user's creations were not modified.
 
-最終検証: `dotnet build ResoLoop.slnx --no-restore`は警告・エラー0。`dotnet test ResoLoop.slnx --no-build`はoffline 220件と非接続integration harness 11件が成功。別途3207でUIX fixture 2件＋既存end-to-end 6件の計8件がlive成功した。スキル形式検証とdiff whitespace検査も通過した。撮影fixtureは同じscreenshot directoryを使うため直列実行し、画像は目視確認した。
+Future scope: exported stable references across multiple manifests, extraction of a part's dependency closure, Slot paths containing the separator character, local font import, additional fixtures for Text/Mask migration and input state, and save/re-retrieve and multi-user verification. The public API cannot provide the computed Rect, and we do not substitute declared sizes for it. The sample font uses an external URL; we do not bundle the font binary or guarantee portability.
 
-## 評価
+Final verification: `dotnet build ResoLoop.slnx --no-restore` had 0 warnings and 0 errors. `dotnet test ResoLoop.slnx --no-build` passed 220 offline tests and 11 non-connected integration harness tests. Separately, 2 UIX fixtures plus 6 existing end-to-end tests, 8 in total, passed live on 3207. Skill format validation and the diff whitespace check also passed. The capture fixtures use the same screenshot directory, so they were run serially, and the images were inspected visually.
 
-最終成果は5ボード・41個の単体パーツ。最終監査時点で1,095 Slot・3,035 Component、上位Assetsに35個の共有プロバイダー、明示許可した外部シェーダー参照1件。5 manifest の再applyは作成・更新・削除がすべて0で、移行前後の入力・選択値等23項目も一致している。アセット共有の効果はプロバイダー構成で確認できるが、GPUメモリ・FPS・転送量の削減率は測定していない。
+## Evaluation
 
-入力とレスポンシブ化後の操作・スクロールは利用者が確認した。Coreの幅480 / 1120、末尾スクロール、長文カード、押下・Switch・Tabs・Paginationの状態検証記録があり、今回も狭幅・広幅・長文・Switchオフの実写を確認した。長文カードは横幅を保って本文を折り返し、下のボタンと重ならず高さを増やしている。
+The final result is 5 boards and 41 standalone parts. At the final audit there were 1,095 Slots and 3,035 Components, 35 shared providers in the top-level Assets, and 1 explicitly allowed external shader reference. Re-applying the 5 manifests produced 0 creates, updates, and deletes, and 23 items such as inputs and selection values before and after migration also matched. The effect of asset sharing can be confirmed from the provider structure, but reductions in GPU memory, FPS, or transfer volume were not measured.
 
-一方、最初の成果は固定座標中心で、TextFieldのフォーカス構成やアセット共有も追加指示後に修正された。レスポンシブ化ターンには約89分を要し、配置調整だけでなく、旧Component識別と描画消失の復旧が大きな負担だった。新規制作時から再利用境界・Layout・状態所有者を決めるスキルと、既存コンテンツ移行の安全性を高める本体修正を優先する。
+The user confirmed input, and interaction and scrolling after the responsive conversion. There are verification records for Core at widths 480 / 1120, scrolling to the end, long-text cards, and the states of press, Switch, Tabs, and Pagination, and this time we also checked real screenshots of narrow, wide, long-text, and Switch off. The long-text card keeps its width, wraps its body text, and grows in height without overlapping the button below.
 
-検証範囲には限界がある。41パーツの検証は全件offline validate＋代表5種strictであり、全パーツの独立生成・操作・保存再取出しを証明するものではない。`resoloop test` の存在assertionは `structuralOnly / partial` のまま。値の直接切替によるドライバー確認、実入力、実写、再apply、保存可搬性は別々に扱う。複数ユーザー操作とインベントリ保存後の再取出しは未確認。
+On the other hand, the first result was centered on fixed coordinates, and the TextField focus setup and asset sharing were only fixed after additional instructions. The responsive turn took about 89 minutes, and beyond layout adjustment, the major burden was old Component identification and recovering from rendering loss. We prioritize a skill that decides reuse boundaries, Layout, and state owners from the start of new authoring, and core fixes that make migrating existing content safer.
 
-## 1. 最優先でスキルへ収録する知見
+The verification scope has limits. Verification of the 41 parts was offline validate for all plus strict for 5 representative kinds; it does not prove independent generation, interaction, or save/re-retrieve for every part. The existence assertions of `resoloop test` remain `structuralOnly / partial`. Driver checks by switching values directly, real input, real screenshots, re-apply, and save portability are treated separately. Multi-user interaction and re-retrieval after saving to the inventory are unconfirmed.
 
-独立した `skills/codex/resonite-uix/SKILL.md` を追加し、UIXの新規制作・修正・レスポンシブ化に適用する。既存 `resonite-build` から案内し、共通のReflection・所有境界・apply手順を重複させない。本文には判断に必要な要点を置き、詳細は `references/assets.md`、`references/layout.md`、`references/interaction-and-migration.md` に分ける。
+## 1. Knowledge to capture in skills first
 
-以下は収録内容の設計。値や構成を全UIに固定するのではなく、どの症状・要求で選ぶかを説明する。今回の実測環境は Resonite `2026.9.9.1136` / ResoniteLink `0.13.1.0`。次の制作でも型・member・enumは対象環境のReflectionで確認する。
+Add a standalone `skills/codex/resonite-uix/SKILL.md` and apply it to new UIX authoring, fixes, and responsive conversion. Point to it from the existing `resonite-build`, and do not duplicate the shared Reflection, ownership boundary, and apply procedures. Keep the essentials needed for decisions in the body, and split details into `references/assets.md`, `references/layout.md`, and `references/interaction-and-migration.md`.
 
-### アセットの整理と再利用境界
+The following is the design of what to include. Rather than fixing values or structures for all UIs, it explains which symptoms and requirements lead to which choice. The measured environment this time was Resonite `2026.9.9.1136` / ResoniteLink `0.13.1.0`. In future builds too, check types, members, and enums with the target environment's Reflection.
 
-- **共有の単位は保存・配布するアイテム。** フォント、FontChain、テクスチャ、SpriteProvider、マテリアルをアイテム上位のAssetsへ集約し、パーツ間で共有する。ワールドRootへ移して保存対象の外へ出さない。
-- **Assetsは通常のUI配置から分離。** 今回の `Fonts / Rounded sprites / Icons / Materials` は分かりやすい分類例。プロバイダーは役割名を持つSlotへ配置し、Layout対象の子に混ぜない。
-- **同一URLだけで共有可否を判断しない。** 同じ画像でも読み込みprofile、Spriteのslice・寸法、マテリアルの描画設定、FontChainの順序が違えば別の構成。可変の色や状態は原則として部品側で持ち、共有マテリアル変更で全パーツが変わる設計かを意識する。
-- **ボードを掴めることと、単体で保存できることを区別。** 今回のボードGrabbableは配置調整用で、全体Assetsに依存する。単体配布では必要な依存だけをその単体rootに含めて参照を付け直し、そのrootを監査する。
-- **集約の移行順序。** 新しい共有providerを作る → 全consumerを再接続 → 参照を検査 → 旧providerだけを削除。既存consumerが旧IDを参照したまま削除しない。
-- **フォントの読み込みと可搬性を分ける。** 今回のローカルfile URIは描画に失敗し、同書体の公開URLで復旧した。全ローカルフォントが非対応とは一般化せず、URL到達性・実グリフ・日本語fallback・ウェイト・保存再読込を確認する。共有すれば元のフォントバイナリが取り込まれるわけではない。
-- **外部参照の許可は観測結果に限定。** 今回の例は `UI_TextUnlitMaterial:_shader` のStaticShaderを確認して許可したもの。同型providerを無条件にエンジン標準と見なさない。
+### Organizing assets and reuse boundaries
 
-想定する階層例:
+- **The unit of sharing is the item that is saved and distributed.** Consolidate fonts, FontChains, textures, SpriteProviders, and materials into the item's top-level Assets and share them across parts. Do not move them to the world Root and out of what is saved.
+- **Separate Assets from normal UI placement.** This time's `Fonts / Rounded sprites / Icons / Materials` is a clear example of categorization. Place providers in Slots with role names, and do not mix them into children that are Layout targets.
+- **Do not decide shareability from an identical URL alone.** Even the same image is a different configuration if the import profile, Sprite slice/dimensions, material render settings, or FontChain order differ. As a rule, keep variable colors and states on the part side, and be aware of whether the design makes every part change when a shared material changes.
+- **Distinguish being able to grab the board from being able to save a part standalone.** This time's board Grabbable is for adjusting placement and depends on the overall Assets. For standalone distribution, include only the necessary dependencies in that standalone root, re-point the references, and audit that root.
+- **Migration order for consolidation.** Create the new shared provider → reconnect all consumers → inspect references → delete only the old provider. Do not delete while existing consumers still reference the old ID.
+- **Separate font loading from portability.** This time the local file URI failed to render and was recovered with a public URL for the same typeface. Do not generalize that all local fonts are unsupported; check URL reachability, actual glyphs, Japanese fallback, weight, and save/reload. Sharing does not mean the original font binary is imported.
+- **Limit allowance of external references to observed results.** This time's example was allowed after checking the StaticShader of `UI_TextUnlitMaterial:_shader`. Do not unconditionally treat providers of the same type as engine-standard.
+
+Example of the intended hierarchy:
 
 ```text
 保存・配布する ItemRoot
@@ -62,109 +64,108 @@
       └─ Footer
 ```
 
-これは今回成功した構成例であり、すべてのUIにスクロールや独立Canvasを要求しない。既存Canvasへ組み込む部品と、単体展示用のCanvas付きwrapperを分ける。
+This is an example of a structure that succeeded this time; it does not require scrolling or an independent Canvas for every UI. Separate parts that are embedded in an existing Canvas from Canvas-bearing wrappers for standalone display.
 
-### Layout の役割と落とし穴
+### Layout roles and pitfalls
 
-| 項目 | スキルに残す判断・挙動 | 今回の根拠・検証方法 |
+| Item | Decision / behavior to keep in the skill | Evidence and verification method this time |
 | --- | --- | --- |
-| `Canvas.Size` と Slot.Scale | Canvas内の利用可能寸法と、ワールド内の表示倍率を分ける。再レイアウトはCanvas.Sizeで確認する | Coreの480 / 1120幅検証。単なる全体拡大縮小をレスポンシブ化と扱わない |
-| `LayoutElement` | Minは最低寸法、Preferredは希望寸法、Flexibleは余剰空間の配分。Flexibleだけを揃えても希望幅が異なれば等幅とは限らない | 長文カードで片側が幅を取りすぎた。修正版はカードの `PreferredWidth=0, UseZeroMetrics=true` と同じFlexibleWidthで幅配分を揃えた |
-| `UseZeroMetrics` | 0を明示的なmetricとして使う場合に確認する。未指定を表す-1と区別し、必要なMin/Preferred等も併せて確認する | 0を設定しただけでは意図するカード幅にならず、UseZeroMetricsを有効化して修正。すべての要素に一律設定しない |
-| `ContentSizeFitter` | 同じSlotのlayout metricsから自分のRectTransformを決める。子を集約する場合は同じSlotにLayoutが必要。MinSize / PreferredSizeは子の寸法宣言に合わせる | 参考UIにはMinSize、完成ギャラリーにはPreferredSizeが使われた。常に片方を正解にしない |
-| 親Layoutとサイズの所有者 | 幅は親・高さは内容など、軸ごとに制御を決める。Layout・Fitter・ドライバー・固定Rect値の競合を調べる | 完成Contentは横Fit Disabled、縦PreferredSize。宣言値だけでなく実寸と実写を確認 |
-| `HorizontalLayout` / `VerticalLayout` | 並び・Padding・Spacing・ForceExpandを親で、最小寸法・余剰配分を子で設計する。ForceExpandを両軸一律に有効化しない | 今回の縦本文はForceExpandWidth=true、Height=false。横列には別設定を使った |
-| `GridLayout` | ボタン・Badge等の同種集合をセルで折り返す。CellSize、Spacing、ExpandWidthToFit、PreserveAspectOnExpandを用途で選ぶ | 幅で列数が変化。アイコン・エフェクトには横引き伸ばしを避ける設定を使用。CSSの任意wrapと同一視しない |
-| Textの寸法 | 文字サイズを維持し、幅制約・折り返し・最小高さを組み合わせる。文字の自動縮小に頼って長文を押し込まない | TextのAutoSizeを無効化し最小行高さを設定。長文カードで本文とボタンの重なりを検査 |
-| `IgnoreLayout` | 背景・枠・影などを配置計算から外し、実コンテンツと分ける。ImageとText等の競合Graphicは別Slot | 装飾は親に追従、本文はLayoutに参加。IgnoreLayoutは描画順・深度問題すべてを解決する設定ではない |
-| 押下表現 | Layout管理下の外枠・ヒット領域を動かさず、内側の表面Offsetと文字Paddingを動かす。影は固定 | 今回は右下2px。押下時にLayoutと同じRectTransformを奪い合う旧構成から変更 |
-| 小さな可動部品 | Switchノブ、チェック記号、Sliderの可動領域には固有の寸法・ドライバーがある。一般パネル用stretchを一括適用しない | ノブ枠までstretchして黒枠が伸びた。今回は20×20に戻して両状態で確認 |
-| スクロールと装飾のはみ出し | ViewportのMask、Contentの寸法、ScrollRect参照・位置をまとめて確認。影や押下分を含む末尾Paddingを確保 | Paginationの影が下端で欠けた。今回の8pxはデザイン固有値。上端・下端・押下状態を撮影する |
-| 固定列の最小幅 | Tabs / Pagination / Tableが狭幅で必ず自動改行するとは限らない。対応最小幅、列変更、別配置の方針を決める | 今回も極端な狭幅は未保証。成功したCoreの範囲を全パーツへ一般化しない |
+| `Canvas.Size` and Slot.Scale | Separate the usable dimensions inside the Canvas from the display scale in the world. Check relayout with Canvas.Size | Core verification at widths 480 / 1120. Do not treat simple overall scaling as responsiveness |
+| `LayoutElement` | Min is the minimum size, Preferred is the desired size, Flexible is the distribution of surplus space. Aligning only Flexible does not guarantee equal widths if the desired widths differ | In long-text cards one side took too much width. The fix aligned width distribution with the cards' `PreferredWidth=0, UseZeroMetrics=true` and the same FlexibleWidth |
+| `UseZeroMetrics` | Check it when using 0 as an explicit metric. Distinguish it from -1, which means unspecified, and also check the needed Min/Preferred etc. | Setting 0 alone did not produce the intended card width; fixed by enabling UseZeroMetrics. Do not set it uniformly on every element |
+| `ContentSizeFitter` | Determines its own RectTransform from the layout metrics of the same Slot. To aggregate children, a Layout is needed on the same Slot. Match MinSize / PreferredSize to the children's size declarations | The reference UI used MinSize and the finished gallery used PreferredSize. Neither is always correct |
+| Parent Layout and size owner | Decide control per axis, e.g. width from the parent and height from the content. Look for conflicts among Layout, Fitter, drivers, and fixed Rect values | The finished Content has horizontal Fit Disabled and vertical PreferredSize. Check actual size and real screenshots, not only declared values |
+| `HorizontalLayout` / `VerticalLayout` | Design ordering, Padding, Spacing, and ForceExpand on the parent, and minimum size and surplus distribution on the children. Do not enable ForceExpand uniformly on both axes | This time the vertical body used ForceExpandWidth=true, Height=false. Horizontal rows used different settings |
+| `GridLayout` | Wraps homogeneous sets such as buttons and Badges into cells. Choose CellSize, Spacing, ExpandWidthToFit, and PreserveAspectOnExpand by use | The column count changes with width. Icons and effects used settings that avoid horizontal stretching. Do not equate it with arbitrary CSS wrap |
+| Text dimensions | Keep the font size and combine width constraints, wrapping, and minimum height. Do not rely on automatic text shrinking to squeeze in long text | Disabled Text AutoSize and set a minimum line height. Checked long-text cards for overlap between body and button |
+| `IgnoreLayout` | Exclude backgrounds, frames, shadows, etc. from layout calculation and separate them from real content. Conflicting Graphics such as Image and Text go on separate Slots | Decorations follow the parent; the body participates in Layout. IgnoreLayout is not a setting that solves every draw-order or depth problem |
+| Press feedback | Do not move the Layout-managed outer frame or hit area; move the inner surface Offset and text Padding. Keep the shadow fixed | This time 2px toward the bottom right. Changed from the old structure where pressing fought over the same RectTransform as Layout |
+| Small moving parts | Switch knobs, check marks, and Slider movable areas have their own dimensions and drivers. Do not apply general panel stretch to them wholesale | Stretching reached the knob frame and the black frame stretched. This time reverted to 20×20 and checked in both states |
+| Scrolling and decoration overflow | Check the Viewport Mask, Content dimensions, and ScrollRect references/position together. Reserve end Padding that includes shadows and press offsets | The Pagination shadow was clipped at the bottom edge. This time's 8px is a design-specific value. Capture the top edge, bottom edge, and pressed state |
+| Minimum width of fixed columns | Tabs / Pagination / Table do not necessarily wrap automatically at narrow widths. Decide on a supported minimum width, column changes, or an alternative layout | Extremely narrow widths are still not guaranteed this time. Do not generalize the successful Core range to all parts |
 
-LayoutElementのmetricと0の扱いは [Resonite Wiki: LayoutElement](https://wiki.resonite.com/Component:LayoutElement)、Fitterの同一Slotと子集約の関係は [ContentSizeFitter](https://wiki.resonite.com/Component:ContentSizeFitter)、装飾の除外は [IgnoreLayout](https://wiki.resonite.com/Component:IgnoreLayout) と照合した。実行時Reflectionはmemberの存在を証明するが、レイアウトの成否は実寸・画像でも検証する。
+We checked LayoutElement metrics and the handling of 0 against [Resonite Wiki: LayoutElement](https://wiki.resonite.com/Component:LayoutElement), the relationship between the Fitter's same Slot and child aggregation against [ContentSizeFitter](https://wiki.resonite.com/Component:ContentSizeFitter), and excluding decorations against [IgnoreLayout](https://wiki.resonite.com/Component:IgnoreLayout). Runtime Reflection proves that a member exists, but whether the layout succeeds is also verified with actual sizes and images.
 
-### 入力・状態と移行
+### Input, state, and migration
 
-- 今回の入力欄は同じSlotのButton＋TextField、子TextとTextEditorへの接続で動作した。TextFieldを追加しただけで入力完了としない。クリック・フォーカス・実文字入力・Disabledを確認する。
-- 押下状態は `Button.IsPressed` → `ValueCopy<bool>` → `BooleanValueDriver<T>`、Switchの背景・ノブ、Tabs/Paginationの選択表現はネイティブ状態と参照を連動させた。具体的な接続はReflectionと既存構成で確認する。複雑な振る舞いがない段階からFluxを必須にしない。
-- 設定値は `fields`、利用者が編集する入力・選択・進捗の初期値は `initialFields`。Layout/driverが更新するRect値も所有者を決める。偽差分を隠すために設定全体をinitialFieldsへ移さない。
-- Componentを再作成するとinitialFieldsが再び適用される。通常の再applyでの値保持と、破壊を伴う移行での保持は別問題。移行では対象値・参照を退避し、再生成後に復元・照合する。
-- 同型ドライバーを同一Slotへ大量追加すると識別が難しい。役割ごとの名前付きLogic Slot、安定key、検証できるidentityを使う。今回の回避に使ったCRC由来の `UpdateOrder` は実行順も変えるため、汎用の識別手法として推奨しない。
-- 既存UIを新しい親へ移した後、設定が正しくても描画が消える事象があった。active/Enabledの切替やreparentでは復旧せず、UIX関連Componentの再生成で復旧した。エンジン内部の「再登録」が確定原因とは言わず、移行手順の未解決事象として記録する。自動全再生成は標準手順にしない。
-- 保存済みstateのIDやidentityを手編集する復旧は通常workflowに入れない。既存stateに後からidentityFieldsを足すだけでは過去の識別根拠は補われない。
+- This time's input field worked with Button + TextField on the same Slot, connected to the child Text and TextEditor. Do not treat input as complete just because a TextField was added. Check click, focus, real character input, and Disabled.
+- For the pressed state, `Button.IsPressed` → `ValueCopy<bool>` → `BooleanValueDriver<T>`; the Switch background and knob, and the selection display of Tabs/Pagination, were linked to native state and references. Check the concrete connections with Reflection and the existing structure. Do not require Flux at a stage where there is no complex behavior.
+- Settings go in `fields`; initial values of user-edited inputs, selections, and progress go in `initialFields`. Also decide the owner of Rect values updated by Layout/drivers. Do not move all settings into initialFields to hide false diffs.
+- Recreating a Component re-applies initialFields. Preserving values on a normal re-apply and preserving them during a destructive migration are separate problems. In a migration, save the target values and references, then restore and verify them after regeneration.
+- Adding many drivers of the same type to the same Slot makes them hard to identify. Use named Logic Slots per role, stable keys, and verifiable identity. The CRC-derived `UpdateOrder` used as a workaround this time also changes execution order, so it is not recommended as a general identification technique.
+- After moving existing UI to a new parent, there was a case where rendering disappeared even though the settings were correct. Toggling active/Enabled or reparenting did not recover it; regenerating the UIX-related Components did. We do not claim an engine-internal "re-registration" as the confirmed cause, and record it as an unresolved issue in the migration procedure. Automatic full regeneration is not made a standard procedure.
+- Recovery by hand-editing IDs or identity in saved state is not part of the normal workflow. Merely adding identityFields to existing state afterward does not supply the past identification basis.
 
-## 2. 本体の改善バックログ
+## 2. Core improvement backlog
 
-以下は当初の設計候補と完了条件。実装済みのコマンド・範囲は冒頭とREADMEを参照し、未実装項目を現行機能として案内しない。
+The following are the original design candidates and completion criteria. For implemented commands and scope, see the beginning of this document and the README, and do not present unimplemented items as current features.
 
-| 優先 | 項目 | 実装方針と完了条件 |
+| Priority | Item | Implementation approach and completion criteria |
 | --- | --- | --- |
-| P0 | **Component再利用とpruneの衝突防止** | 新keyが旧key所有のComponentを暗黙に再利用し、その旧key削除が生きたComponentを消す経路を最小fixture化。plan全体で所有IDを予約し、異なる現役keyの二重割当、現役IDと削除集合の重複をmutation前に拒否。意図したrenameはmigrateFromへ誘導。新旧key混在、同型挿入・並替え、再接続、prune有無、中断再開をofflineで検査 |
-| P0 | **UIX階層移行の描画消失を切り分ける** | 既存子を「新規Slotだけがある親」へ移す場合と「RectTransform / Layoutを構成済みの親」へ移す場合を比較。Graphic、Text、Layout、Mask別に縮小する。API書込み順・実寸・参照・画像を記録し、必要なら親UIX準備後に子を移す順序をadapterとCoreの境界を保って実装。原因未確定の再生成コマンドを先に追加しない |
-| P1 | **UIX観測・lint** | boundedなUIX観測でCanvas/Rectの関係、Layout設定、寸法metric、Fitter軸、装飾除外、driver入出力、Mask/Viewportをまとめる。既存Graphic競合・runtime field競合案へ接続。0寸法や未接続参照は根拠を返す。等幅やpaddingの好みを一律errorにしない。公開APIで実寸が取得できない場合はunknownとし、宣言値で代用しない |
-| P1 | **複数manifest間の共有参照** | 今回の `bind_shared_assets.py` と生ID再注入を、明示的な依存state＋exported stable keyで置換する案を設計。依存順、現在worldでの再解決、循環・重複ownership・欠損・曖昧さ・別worldをpreflight。自動adoptしない。再接続後も生ID編集なしで5分割の共有を再現し、途中失敗後に再開できること |
-| P1 | **展開上限の説明と制御** | compilerの10,000はSlot数ではなく展開JSON node数。includeで分割しても同じ上限に合算される。Slot/Component数・JSON node数・byte数を明示し、管理された上限設定または一つのownershipの段階処理を検討。共有参照を壊す分割を強いない。上限引上げはメモリ・時間測定と境界テスト後に判断 |
-| P1 | **UIX検証ケースの再利用** | 既存set-member probe / capture / testを使い、通常・狭幅・広幅・長文・末尾・押下・選択のケースを宣言可能にする。複数fieldの退避とfinally復元、復元失敗の明示、安定した描画後のcaptureを設計。初めから41パーツ全件ではなく代表fixtureで成立させる |
-| P1 | **移行状態の保持** | 再生成が必要な場合だけ、typedな入力・選択値・外部consumerを捕捉して復元する明示的移行計画を設計。initialFieldsへ丸投げしない。参照再接続・値の一致・再apply0・checkpoint復旧まで確認する |
-| P2 | **パーツ依存の抽出・監査** | 部品rootに必要な共有provider閉包を求め、同一構成を一度だけ同梱する設計。全体保存と部品保存で異なる監査結果を説明する。無関係なAssets・他部品・世界参照を巻き込まず、抽出先の再解決と保存再取出しを検証 |
-| P2 | **Slot名の区切り文字** | `/` を名前に含むSlotと階層区切りを区別するpath表現を設計。表示pathと機械用のsegmentsを分け、state互換性・同名兄弟・rename・再接続を試験。任意のユーザー名を書き換える解決にしない |
-| P2 | **フォント取り込みの明確化** | file URI失敗を最小化し、pinned公開APIが対応するasset importの範囲を調査。対応できる場合だけローカルフォント→可搬URL→StaticFontを提供。未対応なら理由と検証済み代替を示し、同書体URLを同じbinaryと説明しない |
+| P0 | **Prevent conflicts between Component reuse and prune** | Make a minimal fixture for the path where a new key implicitly reuses a Component owned by an old key, and deleting that old key removes a live Component. Reserve owned IDs across the whole plan, and before mutation reject double assignment to different active keys and overlap between active IDs and the deletion set. Steer intended renames to migrateFrom. Check offline: mixed old and new keys, same-type insertion and reordering, reconnection, with and without prune, and interrupted resume |
+| P0 | **Isolate rendering loss in UIX hierarchy migration** | Compare moving existing children to "a parent that only has a new Slot" versus "a parent with RectTransform / Layout already configured". Narrow down by Graphic, Text, Layout, and Mask. Record API write order, actual sizes, references, and images, and if needed implement an order that moves children after preparing the parent UIX, keeping the boundary between the adapter and Core. Do not add a regeneration command first while the cause is unconfirmed |
+| P1 | **UIX observation and lint** | With bounded UIX observation, gather Canvas/Rect relationships, Layout settings, size metrics, Fitter axes, decoration exclusion, driver inputs/outputs, and Mask/Viewport. Connect to the existing Graphic conflict and runtime field conflict proposals. Return evidence for zero sizes and unconnected references. Do not make equal-width or padding preferences a uniform error. If the public API cannot obtain actual sizes, report unknown and do not substitute declared values |
+| P1 | **Shared references across multiple manifests** | Design a proposal to replace this time's `bind_shared_assets.py` and raw-ID re-injection with explicit dependency state + exported stable keys. Preflight dependency order, re-resolution in the current world, cycles, duplicate ownership, missing items, ambiguity, and different worlds. Do not auto-adopt. After reconnection, the 5-way split sharing must be reproducible without raw-ID editing and resumable after a mid-way failure |
+| P1 | **Explaining and controlling the expansion limit** | The compiler's 10,000 is not a Slot count but the number of expanded JSON nodes. Splitting with include still counts toward the same limit. State Slot/Component counts, JSON node counts, and byte counts explicitly, and consider a managed limit setting or staged processing under one ownership. Do not force splits that break shared references. Decide on raising the limit after memory/time measurements and boundary tests |
+| P1 | **Reusing UIX verification cases** | Using the existing set-member probe / capture / test, make normal, narrow, wide, long-text, end, pressed, and selected cases declarable. Design saving of multiple fields with restoration in finally, explicit reporting of restoration failures, and capture after rendering has stabilized. Establish it with representative fixtures rather than all 41 parts from the start |
+| P1 | **Preserving migration state** | Only when regeneration is needed, design an explicit migration plan that captures and restores typed inputs, selection values, and external consumers. Do not dump everything into initialFields. Confirm reference reconnection, value matching, re-apply 0, and checkpoint recovery |
+| P2 | **Extracting and auditing part dependencies** | Compute the closure of shared providers a part root needs, and bundle each identical configuration only once. Explain differing audit results between saving the whole and saving a part. Do not pull in unrelated Assets, other parts, or world references, and verify re-resolution at the extraction target and save/re-retrieve |
+| P2 | **Separator characters in Slot names** | Design a path representation that distinguishes Slots with `/` in their names from hierarchy separators. Separate display paths from machine segments, and test state compatibility, same-named siblings, rename, and reconnection. Do not resolve it by rewriting arbitrary user names |
+| P2 | **Clarifying font import** | Minimize the file URI failure and investigate the scope of asset import supported by the pinned public API. Only if supported, provide local font → portable URL → StaticFont. If unsupported, give the reason and a verified alternative, and do not describe a URL for the same typeface as the same binary |
 
-### 本体の調査根拠と修正境界
+### Core investigation evidence and fix boundaries
 
-調査時の `src/RLoop.Core/WorldService.cs` の `BuildComponentPlans` / `MatchComponent` はstateのない新keyでも型・ordinalによる既存Component選択へ進んでいた。`BuildDeletionPlans` とapplyのpruneは旧stateの削除を扱い、新keyへ流用したIDも削除した。今回この経路を最小回帰テストで再現して修正した。UIX固有の描画消失とは独立した不具合である。
+At investigation time, `BuildComponentPlans` / `MatchComponent` in `src/RLoop.Core/WorldService.cs` proceeded to select an existing Component by type and ordinal even for a new key without state. `BuildDeletionPlans` and apply's prune handled deletion of the old state, and also deleted IDs that had been reused for the new key. This time we reproduced this path with a minimal regression test and fixed it. It is a bug independent of the UIX-specific rendering loss.
 
-`src/RLoop.Core/ApplyDocumentCompiler.cs` は展開後のJSON node数、10 MiB、includeファイル数を制限している。制限撤廃を目的にせず、分割で共有参照が扱いにくくなった実例として改善する。
+`src/RLoop.Core/ApplyDocumentCompiler.cs` limits the number of JSON nodes after expansion, 10 MiB, and the number of include files. The goal is not to remove the limits; we improve this as a real example where splitting made shared references hard to handle.
 
-Coreには汎用のplan・identity・依存参照・診断モデルを置く。ResoniteLinkの型・member・ライフサイクル差異は `RLoop.ResoniteLink` に隔離する。Fluxが必要なケースも既存SDKを使う。非公開実装のコピー、raw protocolの推測、WorldDelegateの非公開経路による接続は行わない。
+Core holds the general plan, identity, dependency reference, and diagnostic models. ResoniteLink's types, members, and lifecycle differences are isolated in `RLoop.ResoniteLink`. Cases that need Flux also use the existing SDK. We do not copy private implementations, guess the raw protocol, or connect through private WorldDelegate paths.
 
-## 3. スキル配布と着手順
+## 3. Skill distribution and order of work
 
-1. **知見と新規制作のworkflowを先に配布する。** `resonite-uix` と上記referencesを作成し、`resonite-build` のUIX部分を入口へ整理する。代表の入力欄・等幅長文カード・共有Assets・スクロール末尾・押下ボタンを小さなfixtureへ落とす。元デザインのフォント・図版を無条件で同梱せず、中立な検証用素材を使う。
-2. **配布経路を同時に完成させる。** 調査時の `BundledSkillManager.Names` と `RLoop.Core.csproj` は5スキルのSKILL.mdのみを列挙していた。新スキル登録とreferencesの埋込み・インストール・hash追跡を追加。既存lock移行、未編集更新、referencesの利用者編集時の競合停止、欠損復旧、全件preflightを `ProjectInitializerTests` 等で検証する。配布先に存在しないreferencesへのリンクだけを追加しない。
-3. **P0のComponent所有・prune修正。** `ApplyWorkflowTests` に失敗する最小fixtureを追加してから修正。planとapplyの対象集合が一致し、曖昧な状態で書き込み0になることを確認する。
-4. **UIX移行のlive最小再現。** opt-inの専用 `ResoLoop_Test*` 内で、新規生成・親変更・再生成を比較する。元テスト13や参考アイテムは使い回さない。実機修正が不要なら制約と安全な移行例を残す。
-5. **共有参照と観測・検証の改善。** 上限対策とcross-manifest参照を一緒に設計し、手製PythonのID再注入・値検証を順に置き換える。既存の宣言schema、help、README、関連スキルを実装に合わせて更新する。
-6. **抽出と保存・複数ユーザー検証。** 単体部品を別のCanvasへ組み込み、保存再取出しと2ユーザーでの入力・選択共有を確認して可搬性と状態同期の保証範囲を広げる。
+1. **Distribute the knowledge and the new authoring workflow first.** Create `resonite-uix` and the references above, and reorganize the UIX portion of `resonite-build` into an entry point. Reduce the representative input field, equal-width long-text cards, shared Assets, scroll end, and pressed button into small fixtures. Do not unconditionally bundle the original design's fonts and graphics; use neutral verification materials.
+2. **Complete the distribution path at the same time.** At investigation time, `BundledSkillManager.Names` and `RLoop.Core.csproj` listed only the SKILL.md of 5 skills. Add registration of the new skill and embedding, installation, and hash tracking of references. Verify existing lock migration, updating unedited files, stopping on conflict when the user has edited references, recovery of missing files, and full preflight in `ProjectInitializerTests` and the like. Do not add only links to references that do not exist at the distribution destination.
+3. **P0 Component ownership and prune fix.** Add a failing minimal fixture to `ApplyWorkflowTests` before fixing. Confirm that the target sets of plan and apply match, and that ambiguous states result in 0 writes.
+4. **Live minimal reproduction of UIX migration.** Inside a dedicated opt-in `ResoLoop_Test*`, compare new generation, parent change, and regeneration. Do not reuse the original Test 13 or reference items. If no fix on the real environment is needed, leave the constraints and a safe migration example.
+5. **Improve shared references, observation, and verification.** Design the limit measures together with cross-manifest references, and replace the hand-made Python ID re-injection and value verification step by step. Update the existing declaration schema, help, README, and related skills to match the implementation.
+6. **Extraction, save, and multi-user verification.** Embed a standalone part into another Canvas, and confirm save/re-retrieve and sharing of input and selection between 2 users, to widen the guaranteed scope of portability and state synchronization.
 
-CLIの修正では `dotnet build ResoLoop.slnx`、`dotnet test ResoLoop.slnx --no-build` を実行する。liveは環境変数で明示的にopt-inし、対象を現在sessionで確認、実験用rootのexact IDだけをfinallyで清掃する。delete/pruneの `--yes` は維持する。
+For CLI fixes, run `dotnet build ResoLoop.slnx` and `dotnet test ResoLoop.slnx --no-build`. Live tests are opted into explicitly with environment variables, the target is checked in the current session, and only the exact ID of the experiment root is cleaned up in finally. Keep `--yes` for delete/prune.
 
-### スキルの完了条件
+### Skill completion criteria
 
-- UIX制作依頼で新スキルが選ばれ、初稿から保存境界・共有Assets・軸別Layout方針・実入力確認を扱う。
-- 知識の適用によって長文の幅独占、Switchの伸びた枠、押下とLayoutの競合、末尾の影欠けを代表fixtureで防げる。
-- 設定のReflection、構造検査、値の追従、実操作、実写、保存再取出しを混同しない。
-- 初期状態の設定と利用中状態の保持を区別し、移行後の参照・入力値を照合する。
-- 参考文書がinit / skills sync後にも存在し、利用者編集を上書きしない。
+- The new skill is chosen for UIX authoring requests and handles save boundaries, shared Assets, per-axis Layout policy, and real-input checks from the first draft.
+- Applying the knowledge prevents, in representative fixtures, long text monopolizing width, the stretched Switch frame, conflicts between press and Layout, and the clipped shadow at the end.
+- Reflection of settings, structural checks, value tracking, real interaction, real screenshots, and save/re-retrieve are not confused.
+- Initial-state settings are distinguished from preserving in-use state, and references and input values are verified after migration.
+- Reference documents exist after init / skills sync as well, and user edits are not overwritten.
 
-## 4. 過去の回避策を一般ルールにしない
+## 4. Do not turn past workarounds into general rules
 
-- 毎回UIXを全削除・再生成する、stateを直接修正する、UpdateOrderへ識別用の乱数相当値を入れる、という手順は採用しない。
-- 20×20のノブ、12pxのNavigation余白、8pxの末尾余白、幅480 / 1120は今回のテスト値であり、全UI共通の規格にはしない。
-- 任意のworld標準providerを自動許可しない。共有Assets化だけで保存・再配布の保証が完了したとも扱わない。
-- SyncDelegateが公開APIで更新できない制約と、Button/TextField等のネイティブ操作ができることを区別する。API制約を理由にすべてのUI操作を不可能としない。
-- 参照を読む際はscopeと出力を絞る。制作履歴にある大規模な `--members` dumpをスキルの標準手順として複製しない。
+- Do not adopt procedures that delete and regenerate all UIX every time, edit state directly, or put random-like values into UpdateOrder for identification.
+- The 20×20 knob, 12px Navigation margin, 8px end margin, and widths 480 / 1120 are this test's values, not standards common to all UIs.
+- Do not automatically allow arbitrary world-standard providers. Also do not treat turning things into shared Assets alone as completing the guarantee of saving and redistribution.
+- Distinguish the constraint that SyncDelegate cannot be updated through the public API from the fact that native interaction with Button/TextField etc. is possible. Do not declare all UI interaction impossible because of API constraints.
+- When reading references, narrow the scope and output. Do not replicate the large `--members` dumps in the authoring history as a standard procedure in the skill.
 
-## 証拠への入口
+## Entry points to the evidence
 
-以下はレビュー時点の隣接テストプロジェクトにある証拠。配布スキルから依存させるパスではない。
+The following is evidence in the adjacent test project as of the review. These are not paths the distributed skills should depend on.
 
-| 証拠 | 所在（`../rloop-test13/` 基準） |
+| Evidence | Location (relative to `../rloop-test13/`) |
 | --- | --- |
-| 完成状態・用途側への未接続事項・保存境界 | `content/README-pipipi.md` |
-| Layout、UseZeroMetrics、IgnoreLayout、押下分離、ノブ例外、スクロール | `content/responsive_uix.py` |
-| ネイティブ状態接続・provider集約 | `content/uix_behaviors.py` |
-| manifest間の生ID再解決という現状の負担 | `content/bind_shared_assets.py`、`.resoloop/shared-assets-bindings.json` |
-| 参考UIの読み取りと型情報 | `.resoloop/responsive-ref-template.json`、`responsive-ref-hanafuda.json`、`responsive-layout-types.json`、`metadata/` |
-| 旧識別の復旧・欠落したbinding | `.resoloop/r3-pre-identity.state.json`、`r3-identity-recovery.json`、`r3-missing-bindings.json` |
-| 描画消失と復旧を比較する画像 | `.resoloop/r3-core.jpg`、`r3-core-rebound.jpg`、`r3-core-rebuilt.jpg`、`r3-button-smoke.jpg` |
-| 最終再apply | `.resoloop/r3-final-converge-*.json` |
-| 23項目の移行前後照合 | `.resoloop/r3-preserved-value-checks.json` |
-| 値の追従と復元 | `.resoloop/r3-state-checks.json` |
-| サイズ・長文・スクロールと復元 | `.resoloop/r3-responsive-checks.json`、対応する `r3-responsive-*.jpg` |
-| 修正したSwitch・Navigation・Pagination | `.resoloop/r3-switch-off-final.jpg`、`r3-switch-on-final.jpg`、`r3-navigation-top-final.jpg`、`r3-pagination-selection-final.jpg` |
-| 単体パーツ検証・全体参照監査 | `.resoloop/r3-parts-validation.json`、`r3-item-audit.json` |
+| Finished state, items not yet connected on the usage side, save boundary | `content/README-pipipi.md` |
+| Layout, UseZeroMetrics, IgnoreLayout, press separation, knob exception, scrolling | `content/responsive_uix.py` |
+| Native state connections and provider consolidation | `content/uix_behaviors.py` |
+| The current burden of re-resolving raw IDs across manifests | `content/bind_shared_assets.py`, `.resoloop/shared-assets-bindings.json` |
+| Reading of the reference UI and type information | `.resoloop/responsive-ref-template.json`, `responsive-ref-hanafuda.json`, `responsive-layout-types.json`, `metadata/` |
+| Recovery of old identification and missing bindings | `.resoloop/r3-pre-identity.state.json`, `r3-identity-recovery.json`, `r3-missing-bindings.json` |
+| Images comparing rendering loss and recovery | `.resoloop/r3-core.jpg`, `r3-core-rebound.jpg`, `r3-core-rebuilt.jpg`, `r3-button-smoke.jpg` |
+| Final re-apply | `.resoloop/r3-final-converge-*.json` |
+| Before/after migration check of 23 items | `.resoloop/r3-preserved-value-checks.json` |
+| Value tracking and restoration | `.resoloop/r3-state-checks.json` |
+| Size, long text, scrolling, and restoration | `.resoloop/r3-responsive-checks.json`, the corresponding `r3-responsive-*.jpg` |
+| Fixed Switch, Navigation, Pagination | `.resoloop/r3-switch-off-final.jpg`, `r3-switch-on-final.jpg`, `r3-navigation-top-final.jpg`, `r3-pagination-selection-final.jpg` |
+| Standalone part verification and whole-item reference audit | `.resoloop/r3-parts-validation.json`, `r3-item-audit.json` |
 
-本計画作成では制作ログとローカル成果物を読み取り、Wikiと現在の開発コードを照合した。実機への接続・変更、元テスト成果物の編集は行っていない。
-
+In preparing this plan, we read the authoring logs and local artifacts and checked them against the Wiki and the current development code. We did not connect to or modify the real environment, nor edit the original test artifacts.

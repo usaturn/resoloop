@@ -1,3 +1,5 @@
+[English](RELEASING.md)｜[日本語](RELEASING.ja.md)
+
 # ResoLoop release guide
 
 ResoLoop is distributed as a framework-dependent .NET global tool. Users need the .NET 10 SDK because installation and optional Flux-SDK workflows use `dotnet tool` commands.

@@ -1,79 +1,81 @@
-# 宣言・素材参照・自動撮影のエージェント効率測定
+[English](AUTHORING-EFFICIENCY.md)｜[日本語](AUTHORING-EFFICIENCY.ja.md)
 
-この結果を受けた追加改善と別条件の再測定は[観測の一括化とレシピ直接宣言](OBSERVATION-RECIPE-EFFICIENCY.md)に記録する。下記の過去測定値は変更しない。
+# Agent Efficiency Measurement for Declarations, Material References, and Automatic Capture
 
-2026-09-25。前回の[機能検証](AUTHORING-ASSISTANCE.md)に続き、宣言支援、provider生成/識別警告、Canvas自動撮影とそのスキル導線をまとめて測定する。
+Further improvements and re-measurements under different conditions that follow from these results are recorded in [Batched Observation and Direct Recipe Declaration](OBSERVATION-RECIPE-EFFICIENCY.md). The past measurements below are not changed.
 
-## 条件
+2026-09-25. Following the previous [feature verification](AUTHORING-ASSISTANCE.md), this measures declaration assistance, provider generation/identification warnings, and automatic Canvas capture together with the skill guidance that leads to them.
 
-- 改善前：コミット`167dc82561954b5fdc466a149dbb4a501576cef5`から別ディレクトリへexport/publish。8種類の構造レシピとbrief/reportは既に含む。
-- 改善後：今回の作業ツリーをpublishし、対応するスキルをコピーして固定。
-- モデル：独立したgpt-6-astra / low。各条件2回。順序は改善前1→改善後1→改善後2→改善前2。
-- 各エージェントは自分の固定CLI・スキル・成果物だけにアクセス。実装ソース、他のrun、過去の成果物は読ませない。必要なら固定バイナリの公開DTO metadataの調査は双方で許可。
-- 固定課題：560×480 Canvas、world scale .002、位置[2,1.5,2]、15度roll。文字入力、bool toggle、二択、float slider、正面背景/背面カバー、読めるラベルを作成。
-- 検証：参照接続、4値の可逆probeと下流状態、編集値を保持した再applyの変更ゼロ、通常/変更後/背面の実写900×700、各画像の目視、正確な試験rootの清掃。
-- 接続先：ユーザーが許可したローカルResoniteLink。各run専用のResoLoop_Test_*境界で作業。撮影の干渉を避けるため順番に実行。
+## Conditions
 
-親のビルド・配布・集計作業は両条件から除外。CLIは共通runnerで全呼び出しを記録する。ユーザー入力の実操作、複数ユーザー、保存再取出しの確認は課題に含まない。
+- Before: export/publish from commit `167dc82561954b5fdc466a149dbb4a501576cef5` into a separate directory. It already includes the 8 structural recipes and brief/report.
+- After: publish the current working tree and copy the corresponding skills to pin them.
+- Model: independent gpt-6-astra / low. 2 runs per condition. Order: before 1 → after 1 → after 2 → before 2.
+- Each agent accesses only its own pinned CLI, skills, and artifacts. It is not allowed to read the implementation source, other runs, or past artifacts. Investigating the public DTO metadata of the pinned binary is allowed for both conditions if needed.
+- Fixed task: a 560×480 Canvas, world scale .002, position [2,1.5,2], 15-degree roll. Build a text input, a bool toggle, a two-way choice, a float slider, a front background/back cover, and readable labels.
+- Verification: reference connections, reversible probes of the 4 values and their downstream state, zero changes on re-apply while keeping the edited values, real 900×700 captures of normal/after-change/back, visual inspection of each image, and cleanup of the exact test root.
+- Connection target: a local ResoniteLink that the user permitted. Work within a ResoLoop_Test_* boundary dedicated to each run. Runs were executed one at a time to avoid interference between captures.
 
-## 計測方法
+The parent's build, distribution, and aggregation work is excluded from both conditions. A common runner records every CLI call. Real operation of user input, multiple users, and save-and-reload checks are not part of the task.
 
-各sessionの最終token_countから入力・キャッシュ入力・出力を取得。非キャッシュ入力は入力−キャッシュ入力。削減率は`(改善前合計−改善後合計)/改善前合計`とする。各回の数値も残し、合計だけでばらつきを隠さない。
+## Measurement Method
 
-トークン、CLI回数、CLI処理時間、session経過時間は別々の指標。キャッシュ条件や料金/使用量枠の重み付けは同じではないため、アカウント消費率や請求額の削減率へ換算しない。各2回でも小標本であり、一般的な削減率の確定値とはしない。
+Input, cached input, and output are taken from the final token_count of each session. Non-cached input is input − cached input. The reduction rate is `(before total − after total)/before total`. The per-run numbers are also kept, so totals do not hide the variance.
 
-## 証跡
+Tokens, CLI call count, CLI processing time, and session elapsed time are separate metrics. Because caching conditions and the weighting of pricing/usage limits differ, these are not converted into reduction rates for account consumption or billing. Even with 2 runs each this is a small sample, and it is not treated as a definitive general reduction rate.
 
-git対象外の`artifacts/efficiency-authoring/`に、共通task-template.md、各runのtask.md/runner/CLIログ/report/manifest/画像/清掃記録を保存。比較用DLLはbinary-hashes.jsonで識別する。collect-metrics.ps1はsessionのmetadataと数値だけを抽出し、session-metrics.jsonへ保存する。session本文はリポジトリへ追加しない。
+## Evidence
 
-## 結果
+In the git-ignored `artifacts/efficiency-authoring/`, the common task-template.md and each run's task.md/runner/CLI logs/report/manifest/images/cleanup records are stored. The DLLs being compared are identified by binary-hashes.json. collect-metrics.ps1 extracts only session metadata and numbers and saves them to session-metrics.json. Session transcripts are not added to the repository.
 
-全4回が完成条件を満たした。親でも12枚の最終画像を確認し、再applyの変更ゼロと清掃記録を確認した。基準となる機能/検証範囲は同じだが、内部階層・意匠・観測手順は各エージェントが独立して選んでいる。
+## Results
 
-### 各回の実測
+All 4 runs met the completion criteria. The parent also checked the 12 final images and confirmed zero changes on re-apply and the cleanup records. The baseline feature/verification scope is the same, but each agent independently chose its internal hierarchy, design, and observation procedure.
 
-| run | 非キャッシュ入力 | キャッシュ入力 | 出力 | CLI回数 | CLI失敗 | session経過 |
+### Per-Run Measurements
+
+| run | Non-cached input | Cached input | Output | CLI calls | CLI failures | Session elapsed |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 改善前1 | 52,761 | 845,824 | 6,011 | 26 | 0 | 351.082秒 |
-| 改善後1 | 53,008 | 1,138,688 | 6,475 | 46 | 2 | 369.512秒 |
-| 改善後2 | 54,470 | 1,075,456 | 6,650 | 39 | 3 | 370.822秒 |
-| 改善前2 | 58,195 | 1,213,568 | 7,337 | 32 | 0 | 406.983秒 |
+| Before 1 | 52,761 | 845,824 | 6,011 | 26 | 0 | 351.082 s |
+| After 1 | 53,008 | 1,138,688 | 6,475 | 46 | 2 | 369.512 s |
+| After 2 | 54,470 | 1,075,456 | 6,650 | 39 | 3 | 370.822 s |
+| Before 2 | 58,195 | 1,213,568 | 7,337 | 32 | 0 | 406.983 s |
 
-### 各条件2回の合計
+### Totals of 2 Runs per Condition
 
-| 指標 | 改善前 | 改善後 | 増減 |
+| Metric | Before | After | Change |
 | --- | ---: | ---: | ---: |
-| 非キャッシュ入力トークン | 110,956 | 107,478 | **3.1%減** |
-| 出力トークン | 13,348 | 13,125 | **1.7%減** |
-| キャッシュ入力トークン | 2,059,392 | 2,214,144 | 7.5%増 |
-| 全入力トークン | 2,170,348 | 2,321,622 | 7.0%増 |
-| 総トークン（入力＋出力） | 2,183,696 | 2,334,747 | **6.9%増** |
-| CLI呼び出し | 58 | 85 | 46.6%増 |
-| CLI実行時間合計 | 113.036秒 | 134.390秒 | 18.9%増 |
-| session経過時間合計 | 758.065秒 | 740.334秒 | 2.3%減 |
-| CLI標準出力bytes | 818,279 | 373,677 | 54.3%減 |
+| Non-cached input tokens | 110,956 | 107,478 | **3.1% decrease** |
+| Output tokens | 13,348 | 13,125 | **1.7% decrease** |
+| Cached input tokens | 2,059,392 | 2,214,144 | 7.5% increase |
+| All input tokens | 2,170,348 | 2,321,622 | 7.0% increase |
+| Total tokens (input + output) | 2,183,696 | 2,334,747 | **6.9% increase** |
+| CLI calls | 58 | 85 | 46.6% increase |
+| Total CLI execution time | 113.036 s | 134.390 s | 18.9% increase |
+| Total session elapsed time | 758.065 s | 740.334 s | 2.3% decrease |
+| CLI stdout bytes | 818,279 | 373,677 | 54.3% decrease |
 
-標準エラーは改善前0 bytes、改善後2,782 bytes。返却bytesはモデルが実際に読んだトークン数と同じではない。helperが出力を保存/抽出する場合もある。CLI時間はモデル生成・shell編集・画像確認を含まず、session経過時間とは異なる。推論出力はoutput_tokens内の内訳として記録し、別に加算していない。
+Stderr was 0 bytes before and 2,782 bytes after. Returned bytes are not the same as the number of tokens the model actually read; helpers sometimes save/extract output. CLI time does not include model generation, shell editing, or image checks, and differs from session elapsed time. Reasoning output is recorded as a breakdown within output_tokens and is not added separately.
 
-結論は「非キャッシュ入力・出力・経過時間には小幅な減少があったが、大きな使用量削減は確認できない」。キャッシュ込み総量と呼び出し回数は増えている。1組目は非キャッシュ入力が約0.5%増、2組目は約6.4%減で、結果の方向も一致していない。各2回で統計的な有意差や一般的な削減率は主張しない。
+The conclusion is: "there were small decreases in non-cached input, output, and elapsed time, but no large reduction in usage could be confirmed." The cache-inclusive total and the number of calls increased. In the first pair non-cached input rose by about 0.5%, and in the second pair it fell by about 6.4%, so the direction of the results is not consistent either. With 2 runs each, no statistically significant difference or general reduction rate is claimed.
 
-## 観測した要因と適用範囲
+## Observed Factors and Scope
 
-- 改善後2回とも`manifest scaffold`を1回、`capture --frame`を3回使用した。自動撮影は全6回成功し、やり直しなしで指定の正面/変更後/背面を撮影できた。
-- `schema describe`とprovider scaffoldは改善後2回とも使われなかった。最終planの識別警告も0件で、各エージェントが別の名前付きprovider Slotを選んでいた。したがって、この測定から部分照会や警告単体の削減効果は分からない。
-- 改善後にはPowerShell helperのalias/自動変数との衝突、未指定prototype parameter、provider/Slot/共有状態のstable key衝突が起きた。5件のCLI失敗は全て適用前のdiffで、修正を含めて測定した。新機能の互換性失敗とは区別する。
-- 改善前1にはCLI失敗も撮影の再試行もなかった。改善前2は背景用のdepth materialを前面controlへ共有し、control面が隠れたため、専用の前景素材と6参照を修正して撮影し直した。CLIは成功していても、この手戻りは時間/トークンに含まれる。
-- 改善後は観測を細かく分けた。改善前の`inspect`合計8回に対して、改善後は`inspect`5回と`component inspect`25回。出力bytesは減った一方、呼び出しと会話往復は増えた。これは観測された手順の違いであり、特定機能がトークン増減を何割引き起こしたかを分離して測定したものではない。
+- Both after runs used `manifest scaffold` once and `capture --frame` 3 times. Automatic capture succeeded in all 6 attempts, capturing the specified front/after-change/back without retries.
+- `schema describe` and provider scaffold were not used in either after run. There were also 0 identification warnings in the final plans; each agent chose a separately named provider Slot. Therefore, this measurement does not reveal the reduction effect of partial queries or of the warnings alone.
+- In the after runs there were collisions with PowerShell helper aliases/automatic variables, unspecified prototype parameters, and stable key collisions among provider/Slot/shared state. All 5 CLI failures occurred in diffs before apply, and they were measured including their fixes. They are distinguished from compatibility failures of the new features.
+- Before 1 had no CLI failures and no capture retries. Before 2 shared the background depth material with the front controls, which hid the control surfaces, so it fixed this with a dedicated foreground material and 6 references and captured again. Even though the CLI succeeded, this rework is included in the time/tokens.
+- The after runs split observation into finer steps. Against a total of 8 `inspect` calls before, after had 5 `inspect` and 25 `component inspect` calls. Output bytes went down, while calls and conversation round trips went up. This is a difference in observed procedure, not a measurement that isolates what fraction of the token increase or decrease a specific feature caused.
 
-次の候補は「複数の指定Component/memberを1回で小さく読む」機能と、レシピ合成時の状態/操作部/providerのキー衝突を避ける生成支援。今回の結果に合わせて測定対象を途中変更したり、都合のよいrunを除外したりしていない。変更を行う場合は別の比較として扱う。
+The next candidates are a feature that "reads multiple specified Components/members compactly in one call" and generation assistance that avoids key collisions among state/controls/providers when composing recipes. The measurement targets were not changed midway to fit these results, and no inconvenient runs were excluded. Any such change will be treated as a separate comparison.
 
-## 完成と清掃
+## Completion and Cleanup
 
-| run | 最終管理対象Slots / Components | 再apply変更 | 試験root | 削除後の不在 |
+| run | Final managed Slots / Components | Re-apply changes | Test root | Absence after deletion |
 | --- | --- | ---: | --- | --- |
-| 改善前1 | 23 / 54 | 0 | Reso_A433 | 確認 |
-| 改善後1 | 24 / 54 | 0 | Reso_AA4A | 確認 |
-| 改善後2 | 27 / 56 | 0 | Reso_B06B | 確認 |
-| 改善前2 | 22 / 57 | 0 | Reso_B6CF | 確認 |
+| Before 1 | 23 / 54 | 0 | Reso_A433 | Confirmed |
+| After 1 | 24 / 54 | 0 | Reso_AA4A | Confirmed |
+| After 2 | 27 / 56 | 0 | Reso_B06B | Confirmed |
+| Before 2 | 22 / 57 | 0 | Reso_B6CF | Confirmed |
 
-IDは当該sessionの清掃証跡であり、再利用してはならない。通常/変更後/背面の最終画像は各runのreport.mdから辿れる。改善前2の初回不完全画像も残したが、最終確認にはnormal-front-final.jpgを用いた。実操作/複数ユーザー/保存再取出しは全条件で未検証。
+The IDs are cleanup evidence for that session and must not be reused. The final normal/after-change/back images can be traced from each run's report.md. The incomplete initial image from before 2 was also kept, but normal-front-final.jpg was used for the final check. Real operation/multiple users/save-and-reload remain unverified in all conditions.
