@@ -92,16 +92,16 @@ Blenderを立ち上げておく必要はありません。
 
 `resoloop doctor --project DIR` で、指定したプロジェクトの接続設定とプラグインのツールを確認できます。`resoloop help` に `plugin install` がない場合は、ソースからビルドしてください。
 
-Flux 用 DLL の診断とカタログの更新方法は、[Flux managed data and catalog](README-DETAILS.md#flux-managed-data-and-catalog) を参照してください。
+Flux 用 DLL の診断とカタログの更新方法は、[Flux managed data and catalog](README-DETAILS.ja.md#flux-managed-data-and-catalog) を参照してください。
 
 詳しくは[プラグインのガイド](https://github.com/orange3134/resoloop/blob/main/docs/PLUGINS.ja.md)と[最小の例](https://github.com/orange3134/resoloop/tree/main/examples/plugins/hello)を参照してください。
 
 ## さらに詳しく
 
-- [詳細資料](README-DETAILS.md) — エージェント向けの操作手順、コマンド、取り込み・オフライン解析、制約
-- [クイックスタート](docs/QUICKSTART.md) — 適用、検証、ProtoFlux を含む詳しい手順
-- [宣言形式](docs/DECLARATIVE.md) — `content/*.json` の仕様
-- [ロードマップ](docs/ROADMAP.md)
+- [詳細資料](README-DETAILS.ja.md) — エージェント向けの操作手順、コマンド、取り込み・オフライン解析、制約
+- [クイックスタート](docs/QUICKSTART.ja.md) — 適用、検証、ProtoFlux を含む詳しい手順
+- [宣言形式](docs/DECLARATIVE.ja.md) — `content/*.json` の仕様
+- [ロードマップ](docs/ROADMAP.ja.md)
 
 ## ライセンス
 

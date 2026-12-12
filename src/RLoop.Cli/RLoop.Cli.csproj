@@ -27,12 +27,12 @@
   </ItemGroup>
   <ItemGroup>
     <None Include="../../README.md" Pack="true" PackagePath="\" />
-    <None Include="../../README-DETAILS.md" Pack="true" PackagePath="\" />
+    <None Include="../../README_JA.md;../../README-DETAILS.md;../../README-DETAILS.ja.md" Pack="true" PackagePath="\" />
     <None Include="../../LICENSE" Pack="true" PackagePath="\" />
-    <None Include="../../docs/QUICKSTART.md" Pack="true" PackagePath="docs/" />
-    <None Include="../../docs/BUNDLE-ANALYSIS.md" Pack="true" PackagePath="docs/" />
-    <None Include="../../docs/TEXTURE-TRANSFER.md" Pack="true" PackagePath="docs/" />
-    <None Include="../../docs/RELEASING.md;../../docs/EXISTING-IMPORT.md;../../docs/EXISTING-REFERENCES.md;../../docs/EXISTING-BUNDLES-SLOTS.md;../../docs/RESONITELINK-IMPORT-ISSUES.md;../../docs/RESONITELINK-IMPORT-ISSUES.ja.md" Pack="true" PackagePath="docs/" />
+    <None Include="../../docs/QUICKSTART.md;../../docs/QUICKSTART.ja.md" Pack="true" PackagePath="docs/" />
+    <None Include="../../docs/BUNDLE-ANALYSIS.md;../../docs/BUNDLE-ANALYSIS.ja.md" Pack="true" PackagePath="docs/" />
+    <None Include="../../docs/TEXTURE-TRANSFER.md;../../docs/TEXTURE-TRANSFER.ja.md" Pack="true" PackagePath="docs/" />
+    <None Include="../../docs/RELEASING.md;../../docs/RELEASING.ja.md;../../docs/EXISTING-IMPORT.md;../../docs/EXISTING-IMPORT.ja.md;../../docs/EXISTING-REFERENCES.md;../../docs/EXISTING-REFERENCES.ja.md;../../docs/EXISTING-BUNDLES-SLOTS.md;../../docs/EXISTING-BUNDLES-SLOTS.ja.md;../../docs/RESONITELINK-IMPORT-ISSUES.md;../../docs/RESONITELINK-IMPORT-ISSUES.ja.md" Pack="true" PackagePath="docs/" />
     <None Include="../../src/**/*"
           Exclude="../../src/**/bin/**/*;../../src/**/obj/**/*;../../src/**/__pycache__/**/*"
           Pack="true"

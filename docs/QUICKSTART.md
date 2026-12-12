@@ -1,62 +1,64 @@
-# resoloop クイックスタート
+[English](QUICKSTART.md)｜[日本語](QUICKSTART.ja.md)
 
-このガイドでは、独立したプロジェクトを作り、Resoniteへ最初のSlotとComponentを適用し、必要ならProtoFluxをデプロイするところまで進めます。PowerShellを前提にしています。
+# resoloop quickstart
 
-## 1. resoloopをインストールする
+This guide walks you through creating a standalone project, applying your first Slot and Component to Resonite, and deploying ProtoFlux if needed. It assumes PowerShell.
 
-必要なものはWindows 10/11、.NET SDK 10、Resonite、対象worldで有効なResoniteLinkです。resoloopは.NET global toolとして導入します。0.1.0はPreview表記を外した通常バージョンです。ローカルビルドから導入する場合は[ローカル検証手順](RELEASING.md#local-validation-before-publication)を使用してください。
+## 1. Install resoloop
+
+You need Windows 10/11, .NET SDK 10, Resonite, and ResoniteLink enabled in the target world. resoloop is installed as a .NET global tool. 0.1.0 is a regular version without the Preview label. To install from a local build, use the [local validation steps](RELEASING.md#local-validation-before-publication).
 
 ~~~powershell
 dotnet tool install --global ResoLoop --version 0.2.0
 resoloop help
 ~~~
 
-更新時は `dotnet tool update --global ResoLoop --version 0.2.0` を実行します。
+To update, run `dotnet tool update --global ResoLoop --version 0.2.0`.
 
-## 2. 自分のプロジェクトを作る
+## 2. Create your own project
 
 ~~~powershell
 resoloop init MyResoniteProject
 Set-Location MyResoniteProject
 ~~~
 
-生成される構成は次のとおりです。
+The generated layout is as follows.
 
 ~~~text
 MyResoniteProject/
-├─ AGENTS.md              # AIエージェント向けの基本workflowと安全境界
-├─ .resoloop.json          # project単位の非機密設定
+├─ AGENTS.md              # Basic workflow and safety boundaries for AI agents
+├─ .resoloop.json          # Project-level non-secret settings
 ├─ .resoloop/
-│  └─ .gitignore        # apply checkpoint/stateをversion controlから除外
+│  └─ .gitignore        # Excludes apply checkpoint/state from version control
 ├─ .agents/
-│  └─ skills/           # project限定のCodex workflow skills
+│  └─ skills/           # Project-scoped Codex workflow skills
 ├─ content/
-│  └─ main.json         # SlotとComponentの宣言
+│  └─ main.json         # Slot and Component declarations
 └─ flux/
    ├─ Main.pg           # ProtoGraph source
    ├─ protograph.toml   # Flux-SDK project manifest
-   ├─ resoloop.flux.json   # dependency orderとstable parent
-   └─ .gitignore        # Flux生成物を除外
+   ├─ resoloop.flux.json   # Dependency order and stable parent
+   └─ .gitignore        # Excludes Flux build outputs
 ~~~
 
-`resoloop init` は既存ファイルを上書きしません。同じ内容ならスキップし、内容が違うファイルがあれば `INIT_FILE_EXISTS` で、ほかのファイルを書き始める前に停止します。同梱skillの配布hashもlockへ記録されます。
+`resoloop init` does not overwrite existing files. Files with identical content are skipped; if any file has different content, it stops with `INIT_FILE_EXISTS` before starting to write any other files. The distribution hashes of the bundled skills are also recorded in the lock.
 
-## 3. ResoniteLinkへ接続する
+## 3. Connect to ResoniteLink
 
-対象worldでResoniteLinkを有効にし、画面に表示された現在のWebSocket portを使います。portはセッションごとに変わり得るため、値を推測したりリポジトリへ固定したりしません。
+Enable ResoniteLink in the target world and use the current WebSocket port shown on screen. The port can change between sessions, so do not guess its value or pin it in the repository.
 
 ~~~powershell
 $env:RESONITE_LINK_URL="ws://localhost:<current-port>"
 resoloop doctor
 ~~~
 
-`resonite-link-url` と `resonite-connection` が `pass` で、末尾が `ready` ならSlot/Component開発を開始できます。Flux SDK、managed data、log pathは任意機能なので、未設定でもcore開発は可能です。Flux-SDKが利用可能な場合、`resonite-managed-data`は最小check/build probeを実行し、明示pathの解決成功、未設定時の自動発見成功、解決失敗を区別します。
+If `resonite-link-url` and `resonite-connection` are `pass` and the output ends with `ready`, you can start Slot/Component development. Flux SDK, managed data, and log path are optional features, so core development works even when they are not configured. When Flux-SDK is available, `resonite-managed-data` runs a minimal check/build probe and distinguishes between successful resolution of an explicit path, successful auto-discovery when unset, and resolution failure.
 
-設定の優先順位は、CLI option、環境変数、カレントから親方向にある `.resoloop.json`、ユーザー設定の順です。現在portのようなセッション依存値には環境変数か `--url` を推奨します。
+Settings take precedence in this order: CLI option, environment variable, `.resoloop.json` found from the current directory upward through its parents, then user settings. For session-dependent values such as the current port, an environment variable or `--url` is recommended.
 
-## 4. 最初のコンテンツを適用する
+## 4. Apply your first content
 
-初期ファイルはschema v1、ownership、stable root keyを含み、`Root` 直下にプロジェクト名を含む `ResoLoop_Test_*` Slotを作って `FrooxEngine.Grabbable` を追加します。変更前にdiffで対象と理由を確認します。diff自身がoffline/runtime validationを実行するため、通常はvalidateの別実行を重ねません。
+The initial file includes schema v1, ownership, and a stable root key; it creates a `ResoLoop_Test_*` Slot containing the project name directly under `Root` and adds `FrooxEngine.Grabbable` to it. Before making changes, check the targets and reasons with diff. Because diff itself runs offline/runtime validation, you normally do not run validate separately on top of it.
 
 ~~~powershell
 resoloop diff content/main.json --brief --json
@@ -66,11 +68,11 @@ $slotId = $apply.data.slotId
 resoloop inspect $slotId --members --json
 ~~~
 
-`content/main.json` のposition、scale、Component fieldsなどを編集して、diffの対象と理由を確認してから同じapplyを再実行します。stateは `.resoloop/state/` にcheckpointされ、変更なしの対象にはworld書き込みを行いません。
+Edit position, scale, Component fields, and so on in `content/main.json`, check the diff targets and reasons, and then rerun the same apply. State is checkpointed to `.resoloop/state/`, and no world writes are performed for unchanged targets.
 
-適用時には作業ルートへ `AI_GeneratedContent` が自動で付き、`Source` に実行中の resoloop のバージョンが記録されます。`runtimeRelocatable` の子ルートや、`Grabbable`、`RawDataTool`、`AvatarRoot`、`ObjectRoot` を持つ子ルートも個別にタグ付けされます。
+On apply, `AI_GeneratedContent` is automatically attached to the working root, and the running resoloop version is recorded in `Source`. `runtimeRelocatable` child roots, and child roots that have `Grabbable`, `RawDataTool`, `AvatarRoot`, or `ObjectRoot`, are also tagged individually.
 
-既存の手動配置を保つSlotには`preserveWorldTransform: true`、一部のtransformだけをresoloopに収束させる場合は`managedFields: ["scale"]`のように指定できます。親変更でworld位置を保つ場合は`relocationTransform: "world"`、local値を維持する場合は既定の`"local"`を使います。装備中にruntime親が変わるitem rootには、同じSlot上の管理Component証拠とともに`runtimeRelocatable: true`を指定すると再接続後も一意に再発見でき、移動中のapplyはmutation前に停止します。stable keyを変更するときは新keyへ`migrateFrom: "old-key"`を一時的に追加すると、world objectを作り直さずstateを移行できます。
+For a Slot whose existing manual placement should be kept, specify `preserveWorldTransform: true`; to have resoloop converge only part of the transform, specify something like `managedFields: ["scale"]`. To keep the world position when the parent changes, use `relocationTransform: "world"`; to keep the local values, use the default `"local"`. For an item root whose runtime parent changes while equipped, specifying `runtimeRelocatable: true` together with managed Component evidence on the same Slot lets it be uniquely rediscovered after reconnecting, and an apply during a move stops before mutation. When changing a stable key, temporarily adding `migrateFrom: "old-key"` to the new key migrates the state without recreating the world object.
 
 ~~~powershell
 resoloop validate content/main.json --json
@@ -80,22 +82,22 @@ resoloop diff content/main.json --changes-only --json
 resoloop inspect $slotId --members --json
 ~~~
 
-既存の同名rootを初めて管理対象へ取り込む場合、resoloopは `APPLY_OWNERSHIP_UNVERIFIED` で停止します。対象をinspectし、完全一致するrootだと確認した場合だけ、最初のplan/applyへ `--adopt` を付けてください。通常の再適用ではstateから再解決されるため不要です。
+When bringing an existing root with the same name under management for the first time, resoloop stops with `APPLY_OWNERSHIP_UNVERIFIED`. Inspect the target, and only if you have confirmed it is an exactly matching root, add `--adopt` to the first plan/apply. It is not needed for normal reapplies, because the target is re-resolved from state.
 
-apply中の進捗はstderrへ出ます。stdoutの最終JSONと同じく機械処理する場合は `--ndjson-progress`、非表示にする場合は `--quiet` を使います。`--timeout` は個々のLink request、`--command-timeout` はcommand全体に適用されます。中断後は報告されたstate fileを保持して同じapplyを再実行すると、完了済み対象を再利用します。
+Progress during apply is written to stderr. To process it by machine like the final JSON on stdout, use `--ndjson-progress`; to hide it, use `--quiet`. `--timeout` applies to individual Link requests, and `--command-timeout` applies to the whole command. After an interruption, keep the reported state file and rerun the same apply to reuse the targets that already completed.
 
-新しいComponentを使う前には、実行中のResoniteから正確な型とmemberを取得します。
+Before using a new Component, get its exact type and members from the running Resonite.
 
 ~~~powershell
 resoloop type search Grabbable --json
 resoloop type describe FrooxEngine.Grabbable --json
 ~~~
 
-型名やmember名を推測せず、`type describe` の結果を `content/main.json` に反映してください。
+Do not guess type names or member names; reflect the results of `type describe` in `content/main.json`.
 
-宣言が大きくなったらinclude、parameter、prototype、repeatで分割します。参照は `$slot:key`、`$component:key`、`$member:key.Member`、`$asset:key` を使います。完全な構文と上限は[DECLARATIVE.md](DECLARATIVE.md)を参照してください。
+When a declaration grows large, split it with include, parameter, prototype, and repeat. Use `$slot:key`, `$component:key`, `$member:key.Member`, and `$asset:key` for references. See [DECLARATIVE.md](DECLARATIVE.md) for the full syntax and limits.
 
-cameraとtestsを宣言した場合は、apply後にCIで比較可能な成果物と構造assertionを生成できます。
+If you declare cameras and tests, you can generate artifacts and structural assertions after apply that can be compared in CI.
 
 ~~~powershell
 resoloop scene summary content/main.json --output artifacts/scene.json --json
@@ -104,22 +106,22 @@ resoloop capture content/main.json --camera main --output artifacts/main.jpg --j
 resoloop test content/main.json --json
 ~~~
 
-`.jpg` / `.png` は専用InteractiveCameraで撮影したゲーム内画像です。標準の読み取り先はResonite本体と同じPictures/Resoniteで、OneDriveへリダイレクトされた既存の書き出し先も自動検出します。異なる場合は `--screenshots-dir DIR` を指定します。写真の書き出し中は他のカメラで撮影せず、PNGがゲーム側でJPEGに変換される場合は `.jpg` を使ってください。SVGは従来どおりオフラインの空間投影です。interaction probeはmanifestの `safe: true` と `--probe --yes` の両方があるときだけ呼ばれ、利用不能ならstructural-onlyと報告されます。
+`.jpg` / `.png` are in-game images taken with a dedicated InteractiveCamera. The default read location is Pictures/Resonite, the same as Resonite itself, and an existing export location redirected to OneDrive is also detected automatically. If it differs, specify `--screenshots-dir DIR`. Do not take photos with other cameras while a photo is being exported, and use `.jpg` if the game converts PNG to JPEG. SVG remains an offline spatial projection as before. Interaction probes are invoked only when both `safe: true` in the manifest and `--probe --yes` are present; if unavailable, the result is reported as structural-only.
 
-## 5. ProtoFluxを使う（任意）
+## 5. Use ProtoFlux (optional)
 
-resoloopのdeployerはFlux-SDK 1.9.0に固定されています。`doctor` が別versionを報告した場合は更新します。
+The resoloop deployer is pinned to Flux-SDK 1.9.0. If `doctor` reports a different version, update it.
 
 ~~~powershell
 dotnet tool install --global Papaltine.FluxSDK --version 1.9.0
-# 導入済みなら:
+# If already installed:
 dotnet tool update --global Papaltine.FluxSDK --version 1.9.0
 
 $env:RESONITE_MANAGED_DATA_PATH="C:\path\to\your\Resonite\managed-data"
 resoloop doctor
 ~~~
 
-次に、生成されたsourceを検査、ビルド、デプロイします。
+Next, check, build, and deploy the generated source.
 
 ~~~powershell
 resoloop flux check flux/Main.pg --project flux --json
@@ -131,44 +133,44 @@ resoloop flux watch flux/resoloop.flux.json --json
 resoloop inspect $slotId --depth 2 --members --json
 ~~~
 
-`flux deploy` は指定parent配下の同名moduleだけを置換します。`flux validate-manifest`はResoniteへ接続せず、source、dependency、port、bindingを検証します。module manifestでは複数moduleと依存順を宣言でき、world apply stateの `$slot:key` をparentにできます。CLIの`--state`はcurrent directory基準、manifest内の`worldState`、`source`、`deployState`はmanifest基準です。manifest結果の`parentSlotId`はdeploy先、`moduleSlotIdBefore` / `moduleSlotIdAfter`は再観測した実module childです。watchは成功buildだけを再deployします。
+`flux deploy` replaces only the module with the same name under the specified parent. `flux validate-manifest` validates source, dependency, port, and binding without connecting to Resonite. A module manifest can declare multiple modules and their dependency order, and can use a `$slot:key` from the world apply state as the parent. The CLI `--state` is relative to the current directory, while `worldState`, `source`, and `deployState` in the manifest are relative to the manifest. In the manifest result, `parentSlotId` is the deploy target, and `moduleSlotIdBefore` / `moduleSlotIdAfter` are the actual module children observed again. watch redeploys only successful builds.
 
-同型の弾や標的を多数使う場合、各instanceへ完全なFluxを複製しません。template内は不可避なDriverだけにし、状態を名前空間付きDynamicVariableへ置き、上限付きpool全体を単一controller moduleから走査・reset・再利用します。
+When using many bullets or targets of the same type, do not duplicate a complete Flux into each instance. Keep only unavoidable Drivers inside the template, put state in namespaced DynamicVariables, and scan, reset, and reuse the entire bounded pool from a single controller module.
 
-宣言から対象を取り除いた場合、まず`resoloop diff content/main.json --deletes-only --json`でownership内のdelete候補だけを確認します。通常applyは削除しません。意図した候補だけだと確認した場合に限り、`resoloop apply content/main.json --prune --yes --json`で収束させます。staleな親Slotは配下の管理対象を含む1回のSlot削除へ集約されます。処理は非atomicなので、失敗時は結果のcheckpoint pathを保持して同じapplyを再実行します。
+When you remove targets from a declaration, first check only the delete candidates within ownership with `resoloop diff content/main.json --deletes-only --json`. A normal apply does not delete. Only after confirming that the candidates are exactly the intended ones, converge with `resoloop apply content/main.json --prune --yes --json`. A stale parent Slot is consolidated into a single Slot deletion that includes the managed targets beneath it. The process is not atomic, so on failure keep the checkpoint path from the result and rerun the same apply.
 
-## 6. AIエージェントと反復する
+## 6. Iterate with AI agents
 
-機械処理では `--json` を標準にすると、成功時は `data`、失敗時は `error.code`、`context`、`suggestions` を安定して利用できます。
+For machine processing, making `--json` the default lets you reliably use `data` on success and `error.code`, `context`, and `suggestions` on failure.
 
-`resoloop init` は同梱skillsをpersonal skillsではなく、Resoniteコンテンツprojectの `.agents/skills/` へ自動的にインストールします。
+`resoloop init` automatically installs the bundled skills into the Resonite content project's `.agents/skills/`, not into personal skills.
 
 ~~~powershell
 resoloop init .
 resoloop skills sync --check
 ~~~
 
-Codexはcurrent directoryからrepository rootまでの `.agents/skills/` を読み込むため、これらのskillはこのproject内でだけ利用されます。`skills sync --check`で配布hashとの差分を読み取り専用確認でき、`skills sync --update`は前回hashと一致する未編集skillだけを更新します。利用者編集は`SKILL_SYNC_CONFLICT`として保護されます。`.agents/skills/` とlockをversion controlに含めれば、チームで同じworkflowを共有できます。Codexが変更を検出しない場合は再起動してください。
+Codex loads `.agents/skills/` from the current directory up to the repository root, so these skills are used only within this project. `skills sync --check` checks for differences from the distribution hashes read-only, and `skills sync --update` updates only unedited skills that match the previous hash. User edits are protected as `SKILL_SYNC_CONFLICT`. If you include `.agents/skills/` and the lock in version control, your team can share the same workflow. If Codex does not detect changes, restart it.
 
-エージェントには、対象project directory、実現したい内容、変更してよい範囲を伝えます。安全な基本ループは次のとおりです。
+Tell the agent the target project directory, what you want to achieve, and the scope it may change. The safe basic loop is as follows.
 
-1. `doctor` とboundedな `hierarchy` / `find` で現在状態を観測する。
-2. `type search` / `type describe` でruntime APIを確認する。
-3. checked-in JSONまたは `.pg` sourceを編集する。
-4. JSONは `diff --brief` で検証と変更対象の確認を行う。単独の `validate` はオフライン作業、`validate --strict` はruntime型問題の切り分けに使う。
-5. applyまたはFlux deployを実行する。
-6. `inspect --members` で結果を再観測し、差があれば修正する。
+1. Observe the current state with `doctor` and bounded `hierarchy` / `find`.
+2. Check the runtime API with `type search` / `type describe`.
+3. Edit the checked-in JSON or `.pg` source.
+4. For JSON, use `diff --brief` to validate and check the change targets. Use standalone `validate` for offline work, and `validate --strict` to isolate runtime type problems.
+5. Run apply or Flux deploy.
+6. Observe the result again with `inspect --members`, and fix any differences.
 
-## 7. 安全な後片付け
+## 7. Safe cleanup
 
-IDはResoniteLinkセッション内だけで有効です。セッションが変わったら、保存していたIDを再利用せず、名前とpathから再取得します。
+IDs are valid only within a ResoniteLink session. When the session changes, do not reuse saved IDs; retrieve them again from names and paths.
 
 ~~~powershell
 $matches = resoloop find --name ResoLoop_Test_MyResoniteProject --exact --json | ConvertFrom-Json
 $matches.data
 ~~~
 
-結果が1件で、削除対象が意図したテストSlotだと確認した場合だけ、そのIDを削除します。
+Delete the ID only if there is exactly one result and you have confirmed that the deletion target is the intended test Slot.
 
 ~~~powershell
 $exactId = $matches.data[0].id
@@ -176,16 +178,16 @@ resoloop inspect $exactId --json
 resoloop slot delete $exactId --yes --json
 ~~~
 
-`Root`、未確認ID、曖昧なpathに対して削除を実行しないでください。resoloopは`Root`の削除を拒否し、delete/removeには明示的な `--yes` が必要です。
+Do not run deletion against `Root`, unconfirmed IDs, or ambiguous paths. resoloop refuses to delete `Root`, and delete/remove requires an explicit `--yes`.
 
-## よくある問題
+## Common issues
 
-- `RESONITE_LINK_URL_MISSING`: 現在portを `RESONITE_LINK_URL` または `--url` に設定する。
-- `CONNECTION_FAILED`: 対象worldでResoniteLinkが有効か、画面上のportが一致するか確認する。
-- `COMPONENT_TYPE_NOT_FOUND`: `type search` の完全な型名を使う。
-- `COMPONENT_MEMBER_NOT_FOUND`: `type describe` で継承memberを含む定義を再取得する。
-- `APPLY_OWNERSHIP_UNVERIFIED`: 既存rootをinspectし、管理対象へ取り込む意図がある場合だけ `--adopt` を使う。
-- `REQUEST_TIMEOUT` / `COMMAND_TIMEOUT`: stderrの進捗とstate fileを確認し、Resonite応答性を直してから同じapplyを再実行する。
-- `FLUX_SDK_NOT_FOUND`: Flux-SDK 1.9.0を導入するか `RESOLOOP_FLUX_EXECUTABLE` を設定する。
-- Fluxの型解決エラー: `RESONITE_MANAGED_DATA_PATH` または `--library-path` を実際のResonite managed DLL directoryへ向ける。
-- 詳細が必要: `--verbose` を付け、必要に応じて `RESONITE_LOG_PATH` を設定して `resoloop logs --tail 200 --json` を使う。
+- `RESONITE_LINK_URL_MISSING`: Set the current port in `RESONITE_LINK_URL` or `--url`.
+- `CONNECTION_FAILED`: Check that ResoniteLink is enabled in the target world and that the port on screen matches.
+- `COMPONENT_TYPE_NOT_FOUND`: Use the full type name from `type search`.
+- `COMPONENT_MEMBER_NOT_FOUND`: Re-fetch the definition, including inherited members, with `type describe`.
+- `APPLY_OWNERSHIP_UNVERIFIED`: Inspect the existing root, and use `--adopt` only if you intend to bring it under management.
+- `REQUEST_TIMEOUT` / `COMMAND_TIMEOUT`: Check the progress on stderr and the state file, fix Resonite's responsiveness, then rerun the same apply.
+- `FLUX_SDK_NOT_FOUND`: Install Flux-SDK 1.9.0 or set `RESOLOOP_FLUX_EXECUTABLE`.
+- Flux type resolution errors: Point `RESONITE_MANAGED_DATA_PATH` or `--library-path` at the actual Resonite managed DLL directory.
+- Need more detail: Add `--verbose`, and if needed set `RESONITE_LOG_PATH` and use `resoloop logs --tail 200 --json`.

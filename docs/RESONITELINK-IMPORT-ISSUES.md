@@ -1,3 +1,5 @@
+[English](RESONITELINK-IMPORT-ISSUES.md)｜[日本語](RESONITELINK-IMPORT-ISSUES.ja.md)
+
 # ResoniteLink requests for non-mutating existing-content management
 
 Issue drafts only; nothing has been posted upstream. Evidence: live Resonite `2026.9.18.82`, ResoniteLink `0.13.1.0`, client package `YellowDogMan.ResoniteLink` `0.13.1`, on 2026-10-15. The package's NuGet repository metadata pins commit `067afad3d1977b3806cbad077f4e8a534f56f451`. Public source/model documentation and live Reflection were used; no private engine implementation was copied.

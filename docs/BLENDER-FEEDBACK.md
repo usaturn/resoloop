@@ -1,27 +1,29 @@
-# rloop-test9 制作テストからの改善計画
+[English](BLENDER-FEEDBACK.md)｜[日本語](BLENDER-FEEDBACK.ja.md)
 
-根拠は `rloop-test9/test-report.md`、制作／準備スクリプト、監査JSON、Resoniteの全景・砲近景。preview.6の独立制作で118,542三角形、8材質・描画セクション、10画像の海賊船が完成し、再適用0変更・0再importを確認した。大規模な静的モデルの経路は成立したが、以下の回避作業が必要だった。
+# Improvement plan from the rloop-test9 authoring test
 
-| 優先 | 観測と原因 | 改善 | 検証条件 |
+The evidence is `rloop-test9/test-report.md`, the authoring/preparation scripts, the audit JSON, and Resonite overview and close-up shots of the cannons. In an independent authoring run on preview.6, a pirate ship with 118,542 triangles, 8 materials/draw sections, and 10 images was completed, and re-apply was confirmed to produce 0 changes and 0 re-imports. The path for large static models works, but the following workarounds were needed.
+
+| Priority | Observation and cause | Improvement | Verification conditions |
 | --- | --- | --- | --- |
-| P1 | n-gonでcalc_tangents失敗。calc_loop_trianglesはポリゴンそのものを三角形にしない | 評価済みメッシュから一時的な三角形メッシュを作り、UV・corner normal・色・materialを保持して接線計算 | UV付きn-gon、custom normals、複数UV・材質、元データ不変をBlenderで確認 |
-| P1 | Image.copyはpixel bufferを複製せず、生成／編集画像が空になる場合がある | 元bufferのsave_copyを使用。欠損時は保存済みファイルから限定的に回復し、画像・パスを含む対処可能なエラー | 未pack生成画像、dirty file画像、保存／再起動、Non-Color、欠損画像 |
-| P2 | auditのroleが単純型名だけに一致し、完全修飾型名やIDが黙って不一致 | 単純名・完全修飾名・正確なcomponent IDを明示的に扱い、候補と未使用指定をreportへ追加 | 誤指定を通知、異なる型への過剰許可を防止、既存strict判定を維持 |
-| P2 | 色空間enumのassembly指定が欠けて検索失敗 | type describe --memberからReflectionのvalueTypeへ接続しNullableを解除。型エラーとhelpを改善 | StaticTexture2D.PreferredProfileの実機enum値、既存component describeの互換性 |
-| P2 | 制作途中の画像準備、近景修正、最終report更新に手探りがあった | スキルに保存後の再読込確認、3段階の視覚確認、スムーズ法線と意図的なhard edge、最終apply変更後の資源再集計を追加 | skill検証、最小例＋保存済み制作.blendのオフライン再export |
+| P1 | calc_tangents fails on n-gons. calc_loop_triangles does not triangulate the polygons themselves | Build a temporary triangulated mesh from the evaluated mesh and compute tangents while preserving UVs, corner normals, colors, and materials | Confirm in Blender: n-gons with UVs, custom normals, multiple UVs/materials, original data unchanged |
+| P1 | Image.copy does not duplicate the pixel buffer, so generated/edited images can end up empty | Use save_copy of the original buffer. When missing, recover in a limited way from the saved file, and otherwise raise an actionable error that includes the image and path | Unpacked generated images, dirty file images, save/restart, Non-Color, missing images |
+| P2 | audit roles matched only simple type names, so fully qualified type names and IDs silently failed to match | Explicitly handle simple names, fully qualified names, and exact component IDs, and add candidates and unused specifications to the report | Report wrong specifications, prevent over-permitting different types, keep the existing strict checks |
+| P2 | The assembly qualifier was missing from the color-space enum, so the lookup failed | Connect type describe --member to the Reflection valueType and unwrap Nullable. Improve type errors and help | Real enum values of StaticTexture2D.PreferredProfile, compatibility of the existing component describe |
+| P2 | There was trial and error in mid-authoring image preparation, close-up fixes, and the final report update | Add to the skill: reload check after saving, 3-stage visual checks, smooth normals and intentional hard edges, and re-tallying resources after changes to the final apply | Skill validation, offline re-export of a minimal example plus the saved authoring .blend |
 
-完成船の再モデリング、無条件の標準shader許可、FPS保証、GLB/FBXやアニメーション対応は今回の対象外。近景の手続き模様・装飾の簡略化は美術品質の課題であり、import成功や三角形数でAAA相当と認定しない。完成した世界コンテンツは変更せず、実機mutationが必要な場合だけ専用の一時Slotで確認する。NuGet公開は行わない。
+Remodeling the finished ship, unconditionally permitting standard shaders, guaranteeing FPS, and GLB/FBX or animation support are out of scope this time. Procedural patterns and simplified decoration in close-ups are an art-quality issue; a successful import or the triangle count is not taken as certifying AAA-equivalent quality. Finished world content is not changed; only when real-environment mutation is needed is it checked in a dedicated temporary Slot. No NuGet publishing is done.
 
-## 実装と検証結果（2026-09-11）
+## Implementation and verification results (2026-09-11)
 
-上表の改善を実装し、このPCのglobal toolを `0.1.0-preview.7` に更新した。パッケージはローカルでpackしてローカルfeedから導入し、NuGetには公開していない。新規initの同梱スキルにも改訂を反映した。既存制作プロジェクトのスキルは自動変更せず、必要なプロジェクトで `resoloop skills sync --check` → `resoloop skills sync --update` を使用する。
+The improvements in the table above were implemented, and this PC's global tool was updated to `0.1.0-preview.7`. The package was packed locally and installed from a local feed; it has not been published to NuGet. The revisions were also applied to the skills bundled with a new init. Skills in existing authoring projects are not changed automatically; in projects that need it, use `resoloop skills sync --check` → `resoloop skills sync --update`.
 
-- Debug build: 警告0、エラー0。通常の単体テスト168件成功。solution内のintegration項目は通常実行ではopt-in guardにより実機処理をしない。
-- Blender 5.2.1 LTSで11件成功。n-gon、custom normal、複数UV、corner color、鏡映／非一様scale、material順、Non-Color PNG、未pack生成pixel、dirty fileの最新pixel、保存後のblend再open、欠損画像の診断を検証した。
-- 回避処理前の `rloop-test9/artifacts/Crowned_Reaver.blend` を新しい出力先 `artifacts/feedback/pirate-unprepared` へ直接export成功。118,542三角形、329,476展開頂点、8mesh・8材質・8描画セクション、9画像。元blendと完成船は変更していない。頂点数と画像数が最終船と異なるのは、法線調整前であり、最終applyへ追加したpacked PBR画像を含まないため。元データの自動最適化や最終納品物との同一性は主張しない。
-- port34409で専用 `ResoLoop_Test_Blender_*` SlotのBlender制作→export→import→再applyを1件実行し成功。再applyでasset再import、Component更新／追加、Slot作成が0。finallyで同じSlot名とIDを再確認して削除した。
-- `StaticTexture2D --member PreferredProfile` から `[Renderite.Shared]Renderite.Shared.ColorProfile` と `Linear=0, sRGB=1, sRGBAlpha=2` を取得。インストール済みpreview.7でも確認した。値はこの実行環境の観測であり、他バージョンへ固定値を推測して適用しない。
-- 完成船を読み取り専用で監査し、完全修飾 `PBS_Metallic:_shader` roleが8参照に一致。未使用roleなし。Grabbableなしのwarningは残り、非strictのportable=trueを保存・再spawn確認の代用にしていない。誤namespace／assembly／ID／member、IDの大小文字差、未使用指定でのstrict失敗は単体テストで検証した。
-- 変更した4スキルのquick_validate成功。インストール済みpreview.7の新規initで5スキル配置を確認。Release pack成功。
+- Debug build: 0 warnings, 0 errors. 168 regular unit tests passed. The integration items in the solution do not perform real-environment operations in a normal run because of an opt-in guard.
+- 11 tests passed on Blender 5.2.1 LTS. Verified n-gons, custom normals, multiple UVs, corner colors, mirroring/non-uniform scale, material order, Non-Color PNG, unpacked generated pixels, latest pixels of dirty files, reopening the blend after saving, and diagnostics for missing images.
+- Directly exported `rloop-test9/artifacts/Crowned_Reaver.blend`, from before the workarounds, to a new output location `artifacts/feedback/pirate-unprepared` successfully. 118,542 triangles, 329,476 expanded vertices, 8 meshes, 8 materials, 8 draw sections, 9 images. The original blend and the finished ship were not changed. The vertex and image counts differ from the final ship because this is before the normal adjustments and does not include the packed PBR images added to the final apply. No claim is made of automatic optimization of the original data or of identity with the final deliverable.
+- On port34409, ran one Blender authoring→export→import→re-apply in a dedicated `ResoLoop_Test_Blender_*` Slot, which succeeded. The re-apply produced 0 asset re-imports, 0 Component updates/additions, and 0 Slot creations. In finally, the same Slot name and ID were rechecked and then deleted.
+- Obtained `[Renderite.Shared]Renderite.Shared.ColorProfile` and `Linear=0, sRGB=1, sRGBAlpha=2` from `StaticTexture2D --member PreferredProfile`. Also confirmed with the installed preview.7. The values are observations in this execution environment; fixed values are not guessed and applied to other versions.
+- Audited the finished ship read-only; the fully qualified `PBS_Metallic:_shader` role matched 8 references. No unused roles. The warning about no Grabbable remains, and non-strict portable=true is not used as a substitute for confirming save and re-spawn. Strict failures for wrong namespace/assembly/ID/member, ID case differences, and unused specifications were verified in unit tests.
+- quick_validate succeeded for the 4 changed skills. Confirmed placement of 5 skills with a new init of the installed preview.7. Release pack succeeded.
 
-今後の制作テストでは、保存後の再spawn、近景の木目・摩耗表現、モデル自身の資源量を別の評価項目として記録する。ユーザーの方針により、人数や他のアイテムの影響を分離できないセッションFPSはモデル単体の評価対象外とし、検証待ちにしない。今回のCLI修正で未実施のマルチプレイヤー・航行操作やAAA相当の美術品質を保証しない。
+In future authoring tests, re-spawn after saving, close-up wood grain and wear, and the model's own resource usage will be recorded as separate evaluation items. Per the user's policy, session FPS, which cannot be separated from the effects of the number of people and other items, is excluded from evaluation of the model by itself and is not treated as pending verification. This CLI fix does not guarantee multiplayer or sailing controls, which were not tested, or AAA-equivalent art quality.

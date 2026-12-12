@@ -1,17 +1,19 @@
+[English](BLENDER.md)｜[日本語](BLENDER.ja.md)
+
 # Blender → Resonite
 
-Blenderが得意な形状を背景Python処理で制作し、既存のvalidate/diff/applyへ接続します。新規プロジェクトでは `resoloop init` が `resonite-blender` も配置します。既存プロジェクトでは同じビルドの `skills sync --check` で差分を確認してから `skills sync --update` を実行します。ユーザーが編集したスキルは上書きしません。
+Build the shapes Blender is good at with background Python processing, and connect them to the existing validate/diff/apply flow. In a new project, `resoloop init` also installs `resonite-blender`. In an existing project, check the differences with `skills sync --check` from the same build, then run `skills sync --update`. Skills the user has edited are not overwritten.
 
-## 検出と実行
+## Detection and execution
 
-`resoloop blender find --json` は次の順で実在する実行ファイルを探し、`--version` を実行します。
+`resoloop blender find --json` looks for an existing executable in the following order and runs `--version`.
 
-1. `--blender-executable` → `RESOLOOP_BLENDER_EXECUTABLE` → projectの `blenderExecutable` → user設定。
-2. PATH。
-3. Program Files / Program Files (x86) / LocalAppData/Programs のBlender Foundation配下のバージョン別フォルダ、およびBlenderフォルダ。各ルート内はバージョンの降順。
-4. Windows App Paths / UninstallのInstallLocation（HKCU/HKLM、32/64bit）。
+1. `--blender-executable` → `RESOLOOP_BLENDER_EXECUTABLE` → the project's `blenderExecutable` → user settings.
+2. PATH.
+3. Version-specific folders under Blender Foundation in Program Files / Program Files (x86) / LocalAppData/Programs, and Blender folders. Within each root, versions are searched in descending order.
+4. Windows App Paths / Uninstall InstallLocation (HKCU/HKLM, 32/64-bit).
 
-全ドライブの再帰検索やPATHの変更は行いません。Steamの別ライブラリ、portable版、独自フォルダは明示指定してください。明示パスが不正なら別バージョンへフォールバックせず `BLENDER_PATH_INVALID` を返します。未検出は `BLENDER_NOT_FOUND`。インストールが必要な場合はエージェントがユーザーの許可を確認します。
+It does not recursively search all drives or modify PATH. Specify separate Steam libraries, portable builds, and custom folders explicitly. If an explicit path is invalid, it returns `BLENDER_PATH_INVALID` without falling back to another version. If nothing is found, it returns `BLENDER_NOT_FOUND`. If an installation is needed, the agent asks the user for permission.
 
 ~~~powershell
 resoloop blender find --blender-executable 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe' --json
@@ -19,41 +21,41 @@ resoloop blender run examples/blender/build_prop.py --arg=artifacts/blender/prop
 resoloop blender export artifacts/blender/prop.blend --output content/prop-v1 --name Prop --parent VERIFIED_PARENT --json
 ~~~
 
-この例の制作スクリプトはリポジトリに含まれます。global toolから使う場合は自分のプロジェクトのスクリプトを指定します。`blender run` は `--blend FILE.blend` でファイルを先に読み込み、`--arg=VALUE` を繰り返してPythonへ渡せます。実行順は `--background --factory-startup --disable-autoexec [FILE] --python-exit-code 1 --python SCRIPT -- ARGS`。明示Pythonは通常のファイル操作権限を持ちます。Python例外／非ゼロ終了は `BLENDER_FAILED`、起動失敗は `BLENDER_START_FAILED`。`--json` ではBlenderログを結果に格納し、JSON出力へ混入させません。`--command-timeout`／キャンセルはプロセスツリーを停止します。
+The authoring script in this example is included in the repository. When using the global tool, specify a script from your own project. `blender run` can load a file first with `--blend FILE.blend`, and can pass values to Python by repeating `--arg=VALUE`. The execution order is `--background --factory-startup --disable-autoexec [FILE] --python-exit-code 1 --python SCRIPT -- ARGS`. Explicitly specified Python has normal file-operation permissions. A Python exception / non-zero exit is `BLENDER_FAILED`, and a startup failure is `BLENDER_START_FAILED`. With `--json`, Blender logs are stored in the result and are not mixed into the JSON output. `--command-timeout` / cancellation stops the process tree.
 
-## 出力と対応範囲
+## Output and supported scope
 
-新しい出力ディレクトリを指定します。既存ディレクトリには `BLENDER_OUTPUT_EXISTS` で停止します。`model.apply.json`、`*.mesh.json`、PNGテクスチャ、`report.json` を生成します。`.blend` は変更せず、レンダリングも行いません。失敗したbundleは適用せず、新しい出力先でやり直してください。
+Specify a new output directory. An existing directory stops with `BLENDER_OUTPUT_EXISTS`. It generates `model.apply.json`, `*.mesh.json`, PNG textures, and `report.json`. It does not modify the `.blend` and does not render. Do not apply a failed bundle; redo it with a new output destination.
 
-UV付きn-gonは一時メッシュで三角形化してから接線を計算するため、回避用Triangulateモディファイアの追加は不要です。UV・corner normal・色・材質の対応を保持します。Blender 5では接線計算によりUVレイヤーの参照が無効になる場合があるため、計算前に名前とrender-activeを先頭にした順序を記録し、計算後に名前でレイヤーを再取得します。UV座標とチャンネル順を保持します。未修正版でUVが破損したbundleはJSONを直接修正せず、元の`.blend`から新しい出力ディレクトリへ再exportしてください。画像は`Image.copy()`を使わず現在のpixel bufferをPNGへ保存します。buffer欠損時だけ画像が記録している保存先から回復を試し、warningを出します。失われた未保存pixelは復元できず、エラーに画像名・パス・対処を表示します。
+N-gons with UVs are triangulated on a temporary mesh before tangents are computed, so there is no need to add a Triangulate modifier as a workaround. The correspondence of UVs, corner normals, colors, and materials is preserved. In Blender 5, tangent computation can invalidate references to UV layers, so before computing, the order with the names and the render-active layer first is recorded, and after computing, the layers are re-acquired by name. UV coordinates and channel order are preserved. For a bundle whose UVs were corrupted by an unfixed version, do not edit the JSON directly; re-export from the original `.blend` to a new output directory. Images are saved to PNG from the current pixel buffer without using `Image.copy()`. Only when the buffer is missing does it try to recover from the save location recorded by the image, and it issues a warning. Lost unsaved pixels cannot be restored, and the error shows the image name, path, and remedy.
 
-制作時は画像を保存し、必要に応じて色空間を維持してreload／packしてから`.blend`を保存し、再openで画像を確認してください。Non-Colorはnormal／data mapのpixelを書き込む前に設定します。出力後にapplyへ材質や画像を追加した場合、`report.json`は自動更新されないため最終納品レポートで資源量を再集計します。
+When authoring, save the images, reload/pack them while keeping the color space as needed, then save the `.blend`, and check the images by reopening it. Set Non-Color before writing normal / data map pixels. If you add materials or images to the apply after output, `report.json` is not updated automatically, so recount the resource usage in the final delivery report.
 
-| データ | 処理 |
+| Data | Processing |
 | --- | --- |
-| メッシュ | 可視の静的Mesh。評価済みモディファイアを三角形化し、名前から安定keyを作成 |
-| 座標 | world transformとscene unit scaleを焼込み、(x,y,z) → (x,z,y) metres。法線・接線・表裏を整合 |
-| UV／法線 | corner単位の継ぎ目・ハードエッジを保持。render-active UVを0番、残りも保存 |
-| 色／接線 | active vertex color、接線と符号を保存。vertex color表示用シェーダーは別途設定 |
-| マテリアル | 使用material順のsubmeshとrendererのMaterialsを一致。共通material/imageは共有provider |
-| PBS_Metallic | opaque Principledのbase color、metallic、roughness定数、直接接続したalbedo/emission画像、tangent-space normal画像。Normal MapノードのUV名を明示する場合は、使用する各出力メッシュの唯一のUVと同じ名前が必要。空欄なら複数UVのメッシュでもactive UVを使用 |
-| 制限 | リグ、shape key、animation、Geometry Nodes/instance、任意shader graphは自動変換しない。静的コピー・実体化・ベイクを明示的に行う |
+| Mesh | Visible static Mesh. Triangulates evaluated modifiers and creates stable keys from names |
+| Coordinates | Bakes in world transform and scene unit scale, (x,y,z) → (x,z,y) metres. Keeps normals, tangents, and front/back faces consistent |
+| UV / normals | Preserves per-corner seams and hard edges. Render-active UV becomes index 0; the rest are also saved |
+| Color / tangents | Saves the active vertex color, and tangents with their sign. A shader for displaying vertex colors is set up separately |
+| Material | Matches submeshes in used-material order with the renderer's Materials. Common materials/images use shared providers |
+| PBS_Metallic | Opaque Principled base color, metallic, roughness constants, directly connected albedo/emission images, tangent-space normal images. If a Normal Map node specifies a UV name explicitly, it must match the name of the single UV of each output mesh that uses it. If left blank, the active UV is used even for meshes with multiple UVs |
+| Limitations | Rigs, shape keys, animation, Geometry Nodes/instances, and arbitrary shader graphs are not converted automatically. Make static copies, realize, or bake explicitly |
 
-`--collection NAME` で対象を限定できます。階層は平坦化し、各メッシュへworld変換を焼き込みます。共有原点をBlender側で意図して設定してください。shader graphの非対応入力、マッピング変換、透過などは黙って捨てずエラーにします。細かな条件とVR制作方針は [resonite-blender SKILL.md](../skills/codex/resonite-blender/SKILL.md) にあります。
+`--collection NAME` limits the target. The hierarchy is flattened and the world transform is baked into each mesh. Set the shared origin intentionally on the Blender side. Unsupported inputs in the shader graph, mapping transforms, transparency, and the like are not silently discarded but become errors. Detailed conditions and the VR authoring policy are in [resonite-blender SKILL.md](../skills/codex/resonite-blender/SKILL.md).
 
-`--preserve-hierarchy`を指定すると、ローカルmesh座標・origin・親子transformを保持します。非表示の親もtransform Slotとして必要な範囲で保持し、shearや特異transformは明示的な静的処理を要求します。animation自体はexportしません。新規出力の画像／材質は`Blender_Providers`以下の個別Slotに配置し、結線途中の再接続でも名前とpathで識別します。従来bundleへの改訂は`--legacy-root-providers`で旧配置を維持し、配置モード変更は必ずdiffで確認してください。
+With `--preserve-hierarchy`, local mesh coordinates, origins, and parent-child transforms are preserved. Hidden parents are also kept as transform Slots to the extent needed, and shear or singular transforms require explicit static processing. Animation itself is not exported. Images/materials in new output are placed in individual Slots under `Blender_Providers`, and are identified by name and path even when reconnected mid-wiring. For revisions to older bundles, `--legacy-root-providers` keeps the old layout; always check placement mode changes with diff.
 
 ~~~powershell
 resoloop blender export artifacts/prop.blend --output content/prop-v2 --name Prop --parent VERIFIED_PARENT --preserve-hierarchy --pack-pbr --json
 ~~~
 
-`--pack-pbr`はMetallic／Roughnessへ直結したNon-Colorの静止画像（grayscale ColorまたはAlpha、同寸法、active UV、Flat/Repeat/Linear sampling）に限定したpackingです。R=metallic、G=1、B=0、A=1−roughnessをPNGへ生成し、`PreferredProfile=Linear`を明示します。未接続入力は定数を使い、任意グラフのbakeや自動resampleはしません。未使用の編集用画像はpackに加えてfake user等で保持し、blend再openで確認してください。
+`--pack-pbr` is packing limited to Non-Color still images directly connected to Metallic / Roughness (grayscale Color or Alpha, same dimensions, active UV, Flat/Repeat/Linear sampling). It generates a PNG with R=metallic, G=1, B=0, A=1−roughness, and sets `PreferredProfile=Linear` explicitly. Unconnected inputs use constants; it does not bake arbitrary graphs or resample automatically. Keep unused editing images, in addition to the pack, with a fake user or similar, and check by reopening the blend.
 
-## インポート
+## Import
 
-ResoniteLink 0.13.1は全シーンのGLB/FBX読み込みAPIではなく、メッシュと画像のasset APIを提供します。meshは保存用ImportMeshJSONを検査し、均一な静的属性のデータをアダプター内で `ImportMeshRawData` に変換して送信します。実機でJSON APIのUV入力が `UV channel 0 is already configured with 0 dimensions` となる問題を回避し、送信サイズも削減します。骨・blendshape等、損失なく変換できないデータには従来のJSON経路を残しています。
+ResoniteLink 0.13.1 provides asset APIs for meshes and images, not a GLB/FBX import API for whole scenes. For meshes, the stored ImportMeshJSON is inspected, and data with uniform static attributes is converted to `ImportMeshRawData` inside the adapter before sending. This works around the problem where UV input through the JSON API results in `UV channel 0 is already configured with 0 dimensions` on a real instance, and also reduces the send size. The previous JSON path is kept for data that cannot be converted losslessly, such as bones and blendshapes.
 
-画像は既定ではResoniteホスト側からファイルを読み取る `ImportTexture2DFile` を使用するため、通常は同じPC上で実行します。別PCやコンテナの外のResoniteへ接続する場合は、`--texture-transfer data` でCLIが復号した画素を `ImportTexture2DRawData` で送るか、CLIのhash計算とResoniteのimportの両方から同じ絶対パスで読める共有先を使うか、CLIもホスト側で実行してください。[テクスチャの転送方式](TEXTURE-TRANSFER.md)を参照してください。メッシュのasset URLだけでは表示されず、StaticMesh／StaticTexture2D／material／MeshRendererの接続も必要です。bundleのapplyがこの接続を記述します。Blenderの線形socket色はCLIのcolorX tupleが使用するsRGB値へ変換し、sRGB画像には二重のgamma変換をしません。
+By default, images use `ImportTexture2DFile`, which reads the file from the Resonite host side, so normally run on the same PC. When connecting to Resonite on another PC or outside a container, either use `--texture-transfer data` to send pixels decoded by the CLI with `ImportTexture2DRawData`, use a shared location readable at the same absolute path by both the CLI's hash computation and Resonite's import, or run the CLI on the host side too. See [Texture transfer modes](TEXTURE-TRANSFER.md). A mesh asset URL alone is not displayed; StaticMesh / StaticTexture2D / material / MeshRenderer connections are also needed. The bundle's apply describes these connections. Blender's linear socket colors are converted to the sRGB values used by the CLI's colorX tuple, and sRGB images do not get a double gamma conversion.
 
 ~~~powershell
 resoloop type describe FrooxEngine.StaticMesh --json
@@ -68,33 +70,33 @@ resoloop apply content/prop-v1/model.apply.json --state .resoloop/state/prop.jso
 resoloop inspect '$slot:root' --state .resoloop/state/prop.json --depth 2 --members --json
 ~~~
 
-改訂時もownershipと名前を保ち、同じstateを指定します。source hashにより変更されたassetだけをimportします。返された `local://` / `resdb://` はそのまま扱い、永続保存・配布の完了とは区別してください。見た目はResoniteの小さなcaptureで確認します。UV確認には非対称な色配置を使い、面の向き・シェーディング・物理サイズも確認します。
+When revising, keep ownership and names, and specify the same state. Only assets changed according to the source hash are imported. Treat returned `local://` / `resdb://` as they are, and distinguish them from completion of persistent storage or distribution. Check appearance with a small capture in Resonite. Use an asymmetric color layout to check UVs, and also check face orientation, shading, and physical size.
 
-roughness画像やORMを使う場合は、base PBS_Metallic用にR=metallic、G=occlusionまたはheight、A=1−roughnessへ組み直し、Reflectionで確認したprovider/memberへapplyで接続します。data mapの線形profile、color画像のsRGB、OpenGL normalの扱いを区別します。別のmaterial型には別のチャンネル規約があり得ます。[Resonite channel packing](https://wiki.resonite.com/Channel_Packing)、[PBS_Metallic](https://wiki.resonite.com/PBS_Metallic) を参照してください。
+When using roughness images or ORM, repack them for base PBS_Metallic as R=metallic, G=occlusion or height, A=1−roughness, and connect them with apply to the provider/member confirmed via Reflection. Distinguish the linear profile for data maps, sRGB for color images, and the handling of OpenGL normals. Other material types may have different channel conventions. See [Resonite channel packing](https://wiki.resonite.com/Channel_Packing) and [PBS_Metallic](https://wiki.resonite.com/PBS_Metallic).
 
-enumは上記`--member PreferredProfile`でassembly込みの型と値を取得します。外部参照の監査では`externalRoleCandidates`を確認し、参照先を調べてから完全修飾`Type:MemberPath`またはsession限定`ComponentID:MemberPath`を明示許可します。`unmatchedExternalRoles`は指定の誤りの手掛かりです。全ての`_shader`を無条件に許可しません。
+For enums, the `--member PreferredProfile` shown above gets the type including its assembly and the values. When auditing external references, check `externalRoleCandidates`, investigate the reference target, and then explicitly allow a fully qualified `Type:MemberPath` or session-scoped `ComponentID:MemberPath`. `unmatchedExternalRoles` is a hint that the specification is wrong. Do not unconditionally allow all `_shader`.
 
-見た目は遠景のシルエット、中景の構造と素材差、近景の摩耗や木目の3段階で確認します。曲面のsmooth normalと意図的なhard edgeを使い分け、三角形数と属性分割後の頂点数を両方確認してください。[海賊船テストの改善計画と検証記録](BLENDER-FEEDBACK.md)も参照できます。
+Check appearance at three levels: the silhouette at long range, structure and material differences at mid range, and wear and wood grain at close range. Use smooth normals on curved surfaces and intentional hard edges appropriately, and check both the triangle count and the vertex count after attribute splits. See also [Pirate ship test improvement plan and verification record](BLENDER-FEEDBACK.md).
 
-制作方針は、要求する造形・素材の完成度を先に満たしてから負荷を調整する順序です。大型の主役モデルを小物向けの低い予算へ寄せず、近景に効く機構・継手などには十分なgeometryを使えます。材質数・画像寸法も一律に最小化しません。exportの数値警告は上限や削減命令ではありません。不可視・重複の無駄を省き、距離・同時配置数・実測負荷に照らして見た目を保った最適化を行います。[戦車テストの評価と改善計画](TANK-FEEDBACK.md)に指示変更の理由とCLI改善の優先順位をまとめています。
+The authoring policy is to first meet the required level of shape and material completeness, then tune the load. Do not push a large hero model toward a low budget meant for small props; you can use sufficient geometry for mechanisms, joints, and other details that matter up close. Do not uniformly minimize the number of materials or image dimensions either. Numeric warnings from export are not limits or reduction orders. Remove invisible and duplicate waste, and optimize while preserving appearance in light of distance, number of simultaneous placements, and measured load. [Tank test evaluation and improvement plan](TANK-FEEDBACK.md) summarizes the reasons for the instruction changes and the priorities for CLI improvements.
 
-## 検証
+## Verification
 
-通常の `dotnet test ResoLoop.slnx --no-build` はBlenderやResoniteを起動しません。実機往復は次のようにopt-inします。Blenderが見つからない場合は失敗し、勝手にインストールしません。
+The normal `dotnet test ResoLoop.slnx --no-build` does not launch Blender or Resonite. Real-instance round trips are opt-in as follows. If Blender is not found, the test fails, and it does not install anything on its own.
 
-ResoniteなしのBlender実機回帰テストは `resoloop blender run tests/blender/test_export.py --arg=src/RLoop.ResoniteLink/blender_export.py --json` で実行します。三角形・四角形・n-gonの接線計算後のUV座標、複数UVのrender-active順、UV seam両側のcorner座標、元meshのUV不変性を検査します。vertex color、鏡映・非一様scale、法線と面の整合、normal PNG、非対応shaderの失敗も検査します。Normal Mapについては、GLB取り込み後の単一UV名でのexport、UV名を明示した場合の非対応入力の拒否、共有材質を使う各出力メッシュでのUV名の検証を確認します。Python例外とキャンセルのプロセステストは `RESOLOOP_RUN_BLENDER_TESTS=1` を指定して `dotnet test tests/RLoop.Tests --no-build --filter FullyQualifiedName~BackgroundProcessReportsPythonFailureAndCancels` で実行できます。
+Real-Blender regression tests without Resonite are run with `resoloop blender run tests/blender/test_export.py --arg=src/RLoop.ResoniteLink/blender_export.py --json`. They check UV coordinates after tangent computation for triangles, quads, and n-gons, render-active order with multiple UVs, corner coordinates on both sides of UV seams, and that the original mesh's UVs are unchanged. They also check vertex colors, mirroring / non-uniform scale, consistency between normals and faces, normal PNGs, and failure on unsupported shaders. For Normal Map, they check export with a single UV name after GLB import, rejection of unsupported inputs when a UV name is specified explicitly, and validation of the UV name on each output mesh that uses a shared material. The process test for Python exceptions and cancellation can be run with `RESOLOOP_RUN_BLENDER_TESTS=1` set, via `dotnet test tests/RLoop.Tests --no-build --filter FullyQualifiedName~BackgroundProcessReportsPythonFailureAndCancels`.
 
-加えてn-gonの接線生成と元mesh不変、生成／dirty画像の最新pixel保持、保存したblendの再open、欠損画像の診断を検査します。画像bufferの扱いは[Blender Image API](https://docs.blender.org/api/5.2/bpy.types.Image.html)と実行環境のRNAで確認しています。
+In addition, they check n-gon tangent generation with the original mesh unchanged, retention of the latest pixels for generated / dirty images, reopening of a saved blend, and diagnostics for missing images. Image buffer handling was confirmed against the [Blender Image API](https://docs.blender.org/api/5.2/bpy.types.Image.html) and the RNA of the runtime environment.
 
 ~~~powershell
 $env:RESOLOOP_RUN_INTEGRATION='1'
 $env:RESOLOOP_RUN_BLENDER_TESTS='1'
 $env:RESONITE_LINK_URL='ws://localhost:<current-port>'
-# 任意: 実際の見た目を640x480で確認。写真は写真フォルダにも残ります。
+# Optional: check the actual appearance at 640x480. The photo is also kept in the Pictures folder.
 $env:RESOLOOP_BLENDER_CAPTURE_FILE=Join-Path (Get-Location) 'artifacts/blender-check.jpg'
 dotnet test tests/RLoop.IntegrationTests --no-build --filter FullyQualifiedName~BlenderIntegrationTests
 ~~~
 
-専用 `ResoLoop_Test_Blender_*` Slot以下だけにimportし、finallyで同一Slotを再確認して削除します。モデル単体の評価にセッションFPSは使用せず、未完了の検証項目にも含めません。人数、他のアイテム、世界内で進行する編集や処理の影響を分離できないためです。三角形数・展開頂点・mesh／材質／描画セクション・画像寸法と概算容量・追加した灯や駆動Componentなど、そのモデルに帰属する資源量を記録します。これらは実測フレーム時間や実測draw-call値ではありません。実機の見た目・構造・必要な動作の確認は引き続き行います。
+It imports only under dedicated `ResoLoop_Test_Blender_*` Slots, and in a finally block re-checks and deletes the same Slot. Session FPS is not used to evaluate a single model, and is not counted among unfinished verification items either, because the effects of user count, other items, and edits or processing running in the world cannot be separated out. Record the resource usage attributable to that model: triangle count, expanded vertices, meshes / materials / draw sections, image dimensions and approximate size, and added lights or driving Components. These are not measured frame times or measured draw-call values. Checks on a real instance of appearance, structure, and required behavior continue to be done.
 
-API根拠: [pinned ResoniteLink source](https://github.com/Yellow-Dog-Man/ResoniteLink/tree/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/Assets/Mesh)、[Blender command-line arguments](https://docs.blender.org/manual/en/latest/advanced/command_line/arguments.html)。Blenderのバージョン依存APIは実行環境のRNAと `--help` でも確認します。
+API sources: [pinned ResoniteLink source](https://github.com/Yellow-Dog-Man/ResoniteLink/tree/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/Assets/Mesh), [Blender command-line arguments](https://docs.blender.org/manual/en/latest/advanced/command_line/arguments.html). Version-dependent Blender APIs are also confirmed with the runtime environment's RNA and `--help`.

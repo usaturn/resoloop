@@ -1,3 +1,5 @@
+[English](EXISTING-REFERENCES.md)｜[日本語](EXISTING-REFERENCES.ja.md)
+
 # Existing reference management (P1)
 
 P1 extends the [existing-content import](EXISTING-IMPORT.md) with bundle-local reference keys, external dependencies and structured member paths. Import and diff remain read-only. Ownership is exactly the imported subtree; resolving an external dependency never enrolls it for editing.

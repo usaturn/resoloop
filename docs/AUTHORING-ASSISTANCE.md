@@ -1,8 +1,10 @@
-# 宣言・素材参照・撮影の調査負担を減らす
+[English](AUTHORING-ASSISTANCE.md)｜[日本語](AUTHORING-ASSISTANCE.ja.md)
 
-2026-09-25。control recipe比較で観測した宣言形式の推測、同一Slotの複数素材provider、撮影用の位置/縮尺調整を対象にした追加改善。
+# Reducing the investigation burden of declarations, material references, and capture
 
-## 宣言を生成し、必要な項目だけ照会する
+2026-09-25. Additional improvements targeting the guessing of declaration format, multiple material providers on the same Slot, and position/scale adjustments for capture, as observed in the control recipe comparison.
+
+## Generate a declaration and query only the items you need
 
 ```powershell
 resoloop manifest scaffold --key panel --output content/panel.json --json
@@ -11,58 +13,58 @@ resoloop schema describe camera --json
 resoloop schema describe probe --json
 ```
 
-scaffoldはownership、名前付きroot、空のcomponents、camera bookmarkを生成する。Canvasや色・形・素材は指定しない。既存ファイルは上書きしない。全プロジェクトの初期化が必要なら従来のinitを使う。initのcamera例も同じ型に基づく。
+scaffold generates ownership, a named root, empty components, and a camera bookmark. It does not specify a Canvas, colors, shapes, or materials. It does not overwrite existing files. If you need to initialize a whole project, use the existing init. The camera example in init is based on the same type.
 
-schema describeは実際のparser DTOのconstructorから項目名・型・既定値を生成し、そのDTOで例を直列化する。document/node/slot/component/camera/test/assertion/probeが対象。これは展開後の宣言契約であり、JSON Schema規格の出力ではない。include/prototypes/parameters等は先に展開する。Componentのfieldsや型名の正しさはruntime Reflectionで検証する。
+schema describe generates item names, types, and default values from the constructor of the actual parser DTO, and serializes examples with that DTO. It covers document/node/slot/component/camera/test/assertion/probe. This is the specification of the declaration after expansion, not output in the JSON Schema standard. include/prototypes/parameters and the like are expanded first. The correctness of Component fields and type names is verified with runtime Reflection.
 
-失敗した宣言のJSON pathは従来どおり返す。schemaVersionの数値指定、camerasの配列指定、camera.rotation/lookAt、children直下のkeyなどには、その場所の有効な記述例と部分照会の導線を返す。cameraの未指定ベクトル・同一position/target・非有限値もvalidationで扱う。
+The JSON path of a failed declaration is returned as before. For things such as a numeric schemaVersion, cameras given as an array, camera.rotation/lookAt, and a key directly under children, it returns a valid example for that location and a pointer to a partial query. Unspecified vectors, identical position/target, and non-finite values in a camera are also handled by validation.
 
-## 素材の接続を作成前に診断する
+## Diagnose material connections before creating them
 
 ```powershell
 resoloop manifest scaffold --kind provider --key front-material --type '[FrooxEngine]FrooxEngine.UI_UnlitMaterial' --output content/front.node.json --json
 ```
 
-これはchildrenへ追加する1つのnode断片を出力する。Slotのkey/nameとComponentのkey/typeだけを用意し、fieldsは空。利用側が観測済みの素材設定を記入して、`$component:front-material`で参照する。独立したprovider断片をdocumentとしてapplyしたり、rootへそのままincludeしたりしない。
+This outputs a single node fragment to add to children. It prepares only the Slot key/name and the Component key/type, and fields is empty. The user fills in the observed material settings and references it with `$component:front-material`. Do not apply a standalone provider fragment as a document, or include it directly into the root.
 
-validate/diffに`APPLY_COMPONENT_IDENTITY_RISK`警告を追加。同じSlot内の同型Componentについて、宣言に不変で異なるidentityFieldsの証拠がない場合、該当キー（先頭8件まで）と対処を返す。planのwarningsは通常出力、brief、summary、完全reportで確認できる。警告は適用を禁止するものではなく、runtimeの参照関係で区別できる配置も含む保守的な診断。
+Added an `APPLY_COMPONENT_IDENTITY_RISK` warning to validate/diff. For Components of the same type within the same Slot, if the declaration has no evidence of immutable, differing identityFields, it returns the relevant keys (up to the first 8) and how to address it. Plan warnings can be checked in the normal output, brief, summary, and full report. The warning does not prohibit applying; it is a conservative diagnostic that also covers placements that can be distinguished by runtime reference relationships.
 
-新規providerは別々の名前付きSlotに置くと識別しやすい。既存の曖昧なcheckpointに対して、manifestへidentityFieldsを追加するだけでは過去の識別値は補完されない。実際の候補と所有を確認した明示的な回復が必要。自動adopt、ordinalによる推測、既存素材の移動/削除は行わない。
+New providers are easier to identify when placed on separate named Slots. For an existing ambiguous checkpoint, merely adding identityFields to the manifest does not fill in past identity values. An explicit recovery that checks the actual candidates and ownership is required. Automatic adopt, guessing by ordinal, and moving/deleting existing materials are not performed.
 
-## 平面Canvasを実測して撮影する
+## Measure a flat Canvas and capture it
 
 ```powershell
 resoloop capture content/panel.json --frame '$slot:canvas' --view front --output artifacts/front.jpg --json
 resoloop capture content/panel.json --frame '$slot:canvas' --view rear --output artifacts/rear.jpg --json
 ```
 
-対象は適用済みで、選択Slot上にCanvasがちょうど1つ必要。子孫から自動探索しない。stable selectorはmanifestの既定stateを使用し、別のstateなら`--state FILE`で指定する。`--camera`と`--frame`は同時指定できない。frameにはoutputが必須で、.svgは対応しない。
+The target must already be applied, and the selected Slot must have exactly one Canvas. Descendants are not searched automatically. The stable selector uses the manifest's default state; for a different state, specify it with `--state FILE`. `--camera` and `--frame` cannot be specified together. frame requires output, and .svg is not supported.
 
-ReflectionでCanvas.ColliderとBoxCollider.Size/Offsetを確認し、同じSlot上の参照先から矩形を読む。親階層は最大64 Slotsまで読み、Root座標の四隅を計算する。画像の縦横比・縦画角から距離を計算し、任意の余白`--margin 1.1`を加える。`--fov 60`、`--width`、`--height`も指定可能。正面はCanvasのlocal -Z側、背面は反対側。カメラは従来どおりworld-upを使うため、Canvas自体の傾きは画像にも残る。
+It checks Canvas.Collider and BoxCollider.Size/Offset with Reflection, and reads the rectangle from the reference target on the same Slot. It reads the parent hierarchy up to a maximum of 64 Slots and computes the four corners in Root coordinates. It computes the distance from the image aspect ratio and vertical field of view, and adds the optional margin `--margin 1.1`. `--fov 60`, `--width`, and `--height` can also be specified. Front is the Canvas's local -Z side, and rear is the opposite side. The camera uses world-up as before, so any tilt of the Canvas itself remains in the image.
 
-戻り値framingには境界の参照元、local寸法/中心、Root座標の四隅、計算したcameraを残す。対象の位置・回転・縮尺・寸法は変更しない。撮影用の一時Slotだけを作り、従来のfinally清掃を使う。
+The returned framing records the source of the bounds, the local size/center, the four corners in Root coordinates, and the computed camera. It does not change the target's position, rotation, scale, or size. It creates only a temporary Slot for capture and uses the existing finally cleanup.
 
-範囲はCanvasの平面collider。はみ出す子要素、曲面、鏡映/ゼロscale、遮蔽物、自動撮影中に動く対象は保証しない。未対応/不明な境界は明示cameraを使う。実写の確認は引き続き必要。
+The scope is the Canvas's flat collider. Child elements that extend beyond it, curved surfaces, mirroring/zero scale, occluders, and targets that move during automatic capture are not guaranteed. For unsupported/unknown bounds, use an explicit camera. Checking actual captures is still required.
 
-## 検証と効率の扱い
+## Verification and efficiency
 
-オフラインでscaffoldの展開/validation、既存ファイル保護、schema例の解析、局所的な修正案、識別リスクとdistinct identity、strict plan/briefへの警告伝播、回転・非一様scale・offsetを含む四隅の画角内収容を検査する。
+Offline, it checks scaffold expansion/validation, protection of existing files, parsing of schema examples, localized fix suggestions, identity risk and distinct identity, propagation of warnings to strict plan/brief, and that the four corners fit within the field of view, including rotation, non-uniform scale, and offset.
 
-opt-in実機試験では、一意なResoLoop_Test_CanvasFrame_*配下に回転/非一様scaleを持つ親と600×400 Canvasを作成。正面・背面の実写を取得し、四隅と前面文字/背面カバーを目視確認した。対象pose維持、再applyで変更ゼロ、撮影用Slotと試験rootの清掃を確認。証跡はgit対象外の`artifacts/authoring-assistance/live/`へ保存する。
+In the opt-in live test, a parent with rotation/non-uniform scale and a 600×400 Canvas were created under a unique ResoLoop_Test_CanvasFrame_*. Actual front and rear captures were taken, and the four corners and the front text/rear cover were visually checked. Preservation of the target pose, zero changes on re-apply, and cleanup of the capture Slot and the test root were confirmed. Evidence is saved in `artifacts/authoring-assistance/live/`, which is excluded from git.
 
-最終buildは警告/エラー0。offline 275件、通常integration harness 17件が成功（通常実行ではopt-in本体は実行しない）。別途CanvasFramingIntegrationTestsを環境変数で有効にした実機1件も成功。CLI経由のscaffold/schema/provider/validate/diff/apply/frame capture/reapplyでも成功し、再applyは6 Slots・11 Componentsを保持して変更0、検証root削除後の不在を確認した。両skillのquick_validateとgit diff --checkも成功。
+The final build had 0 warnings/errors. 275 offline tests and 17 normal integration harness tests passed (the opt-in tests themselves are not run in a normal run). Separately, 1 live test with CanvasFramingIntegrationTests enabled via an environment variable also passed. It also succeeded via the CLI for scaffold/schema/provider/validate/diff/apply/frame capture/reapply; the re-apply kept 6 Slots and 11 Components with 0 changes, and absence after deleting the verification root was confirmed. quick_validate for both skills and git diff --check also passed.
 
-前回比較の固定済みCLIと新CLIに同じ4入力を与え、offline診断の前後を再現した：
+The same 4 inputs were given to the pinned CLI from the previous comparison and the new CLI, reproducing the offline diagnostics before and after:
 
-| 入力 | 旧版 | 今回 |
+| Input | Old version | This version |
 | --- | --- | --- |
-| 数値schemaVersion | 変換エラー、修正案なし | 文字列`"1"`とdocument照会を提示 |
-| 配列cameras | 辞書への変換エラー、修正案なし | bookmark辞書の有効な例を提示 |
-| camera.lookAt | 無関係な`count`を候補提示 | `target`を使う有効な例を提示 |
-| 同一Slotの同型provider 2個 | 警告なしでvalidation成功 | 成功を維持し、該当キーと識別リスクを警告 |
+| Numeric schemaVersion | Conversion error, no fix suggestion | Suggests the string `"1"` and a document query |
+| cameras as an array | Conversion error to a dictionary, no fix suggestion | Shows a valid example of the bookmark dictionary |
+| camera.lookAt | Suggests the unrelated `count` as a candidate | Shows a valid example using `target` |
+| 2 providers of the same type on the same Slot | Validation succeeds with no warning | Still succeeds, and warns of the relevant keys and identity risk |
 
-再現手順・結果は`artifacts/authoring-assistance/compare-diagnostics.ps1`と`diagnostic-replay/comparison.json`、CLI実機の手順・結果は同ディレクトリの`cli-smoke.ps1`と`cli-*`に保存した。比較は固定入力の診断内容であり、エージェントによる自律制作時間の比較ではない。
+The reproduction steps and results are saved in `artifacts/authoring-assistance/compare-diagnostics.ps1` and `diagnostic-replay/comparison.json`, and the live CLI steps and results in `cli-smoke.ps1` and `cli-*` in the same directory. The comparison is of the diagnostic content for fixed inputs, not a comparison of autonomous authoring time by an agent.
 
-これは前回の失敗要因に対する機能検証。エージェントの入力/出力トークンやアカウント使用量の削減率を測ったものではない。前回の[Astra比較](CONTROL-RECIPE-EFFICIENCY.md)は変更せず、今回の自動化だけから使用量削減率を推定しない。
+This is a functional verification against the causes of the previous failures. It does not measure the reduction rate of agent input/output tokens or account usage. The previous [Astra comparison](CONTROL-RECIPE-EFFICIENCY.md) is unchanged, and no usage reduction rate is estimated from this automation alone.
 
-後続の独立エージェントによる各2回の測定は[宣言・素材参照・自動撮影の効率比較](AUTHORING-EFFICIENCY.md)へ分けて記録する。
+Two measurements each by subsequent independent agents are recorded separately in [Efficiency comparison of declarations, material references, and automatic capture](AUTHORING-EFFICIENCY.md).

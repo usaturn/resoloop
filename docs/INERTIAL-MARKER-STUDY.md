@@ -1,55 +1,57 @@
-# 継続更新する慣性マーカーの設計と評価
+[English](INERTIAL-MARKER-STUDY.md)｜[日本語](INERTIAL-MARKER-STUDY.ja.md)
 
-2026年10月3日、5候補中4番目の初稿を `orange World` の `Root/ResoLoop_Example_InertialMarker` に配置した。位置は `[8, 1.5, 2]`。継続更新の必要性を単体で読めるよう、当初のPooledProjectiles候補から生成・破棄を外し、加速度・減衰・端での反射がある1個のマーカーに絞った。人間によるグラフと操作感の評価はこれから。
+# Design and evaluation of a continuously updated inertial marker
 
-## 操作と状態
+On October 3, 2026, the first draft of the fourth of five candidates was placed at `Root/ResoLoop_Example_InertialMarker` in `orange World`, at position `[8, 1.5, 2]`. So that the need for continuous updates can be read on its own, spawning and destroying were removed from the original PooledProjectiles candidate, narrowing it to a single marker with acceleration, damping, and reflection at the edges. Human evaluation of the graph and of how it feels to operate is still to come.
 
-ユーザーは、ローカルで動かす目的ならこの実装は正解と評価した。目的による違いを示すため、同じ運動を使用者が計算して全員へ同期する [共有版](SHARED-INERTIAL-MARKER-STUDY.md) を隣に追加した。
+## Controls and state
 
-STARTで開始し、スライダーで左右の加速度を変える。ZERO FORCEは加速度だけを0にするので、その後も惰性で動き、減速する。STOP / RESETは位置と速度を0に戻す。停止してもスライダー値は保持する。
+The user judged this implementation correct for the purpose of running locally. To show how the purpose changes things, a [shared version](SHARED-INERTIAL-MARKER-STUDY.md), in which the operating user computes the same motion and syncs it to everyone, was added next to it.
 
-共有状態はRunningとAccelerationの2つ。位置・速度・前回のRunningはユーザーごとのStoreに保持する。出力をDriveして表示するため、毎フレームの共有フィールド書き込みは行わない。途中参加者は原点・速度0から現在の操作設定を適用する。全員の軌跡が一致する物理シミュレーションや、共有ゲームの判定には使わない。
+START begins the motion, and the slider changes the left/right acceleration. ZERO FORCE sets only the acceleration to 0, so the marker keeps moving by inertia afterward and slows down. STOP / RESET returns position and velocity to 0. The slider value is kept even when stopped.
 
-[LocalUpdate](https://wiki.resonite.com/ProtoFlux%3ALocalUpdate)は各ユーザーの更新で発火する。この例は各ユーザーが自分の表示用状態を更新する設計なので、ホスト限定にはしない。[Store](https://wiki.resonite.com/ProtoFlux%3AStore)の更新を出力側で再評価させるため、ContinuouslyChangingValueRelayを挟んだ。
+There are two pieces of shared state: Running and Acceleration. Position, velocity, and the previous Running are kept in per-user Stores. Because the output is displayed by Driving, no shared field is written every frame. Late joiners apply the current control settings starting from the origin with velocity 0. It is not for physics simulations where everyone's trajectory must match, nor for decisions in shared games.
 
-## ComponentとFluxの選択
+[LocalUpdate](https://wiki.resonite.com/ProtoFlux%3ALocalUpdate) fires on each user's update. Since this example is designed so that each user updates their own display state, it is not restricted to the host. A ContinuouslyChangingValueRelay is inserted so that updates to the [Store](https://wiki.resonite.com/ProtoFlux%3AStore) are re-evaluated on the output side.
 
-操作はButtonToggle、ButtonValueSet<float>、Slider、数値表示はValueTextFormatDriver<float>。Runningをラベルと発光色へ配るValueMultiDriver<bool>と2個のBooleanValueDriverを同じlogic Slotに置いた。関連する制御・表示用のComponentは1 Slot・7 Componentにまとめている。
+## Choice of Components and Flux
 
-一定速度や往復ならPanner1D、目標値への補間ならSmoothValueを候補にできる。今回は途中で変わる加速度と、それ以前から持ち越す速度、減衰、境界反射を扱うため、計算と分岐をFluxにまとめた。これは「動くものには必ずLocalUpdate」を意味しない。
+The controls are ButtonToggle, ButtonValueSet<float>, and Slider; the numeric display is ValueTextFormatDriver<float>. A ValueMultiDriver<bool> that distributes Running to the label and emissive color, and two BooleanValueDrivers, are placed on the same logic Slot. The related control and display Components are gathered into 1 Slot with 7 Components.
 
-Position出力はValueMultiDriver<float3>のValueを経由してmarker.PositionをDriveする。ここだけは単一対象。現在のFlux manifestのbinding検証がSlotメンバーへの直接出力を受け付けないため、出力の受け口と対象参照を1 Componentで持つアダプターにした。CLI自体は変更していない。
+For constant speed or back-and-forth motion, Panner1D could be a candidate; for interpolation toward a target value, SmoothValue. This time, because the example handles acceleration that changes midway, velocity carried over from before that, damping, and boundary reflection, the computation and branching are gathered in Flux. This does not mean "anything that moves must use LocalUpdate."
 
-## 更新と初期化
+The Position output Drives marker.Position via the Value of a ValueMultiDriver<float3>. This is the only place where it has a single target. Because the current Flux manifest binding validation does not accept direct output to Slot members, an adapter is used in which a single Component holds both the output receiver and the target reference. The CLI itself was not changed.
 
-InertialMarkerは67ノード。LocalUpdateは1個で、Running中だけ運動計算する。停止への遷移でStoreをクリアし、その後は条件判定だけを行う。ローカルの更新順を表すSequenceは5個あり、速度の計算、位置の計算、反射、状態の確定を順に実行する。
+## Updates and initialization
 
-- dtを0〜0.05秒へ制限する。長い停止時間は追いつかず捨てる。
-- `v = clamp((v + a * dt) * (1 - 0.6 * dt), -1.5, 1.5)`、`x = x + v * dt`。
-- xが±0.7を越えると端へ戻し、速度を反転して0.65倍にする。
-- 境界へ加速し続けると小さな反射を繰り返す簡易モデル。静止摩擦・接触解法は持たず、厳密な物理演算ではない。
-- 1個の固定マーカーのみで、更新中にSlotの生成・破棄はしない。モジュールを無効にすると停止し、再有効化は同じローカル状態から続く設計。停止ボタンは明示的なリセット。
+InertialMarker has 67 nodes. There is one LocalUpdate, and the motion is computed only while Running. On the transition to stopped, the Stores are cleared, and after that only the condition check runs. There are 5 Sequences representing the local update order, which run the velocity calculation, the position calculation, reflection, and state finalization in order.
 
-別のInertialMarkerResetは9ノード。OnStart(OnlyHost=true)で共有Running=false、Acceleration=0を初期化する。初回配置・ホスト側のこの初期化グラフの置き換えもリセット境界になる。ゲストの途中参加では共有操作をリセットしない設計。前作の初期化を別Fluxに分けた構成がユーザーから評価され、今回も通常処理と分けた。
+- dt is limited to 0–0.05 seconds. Long pauses are dropped rather than caught up.
+- `v = clamp((v + a * dt) * (1 - 0.6 * dt), -1.5, 1.5)`, `x = x + v * dt`.
+- When x goes beyond ±0.7, it is returned to the edge, and the velocity is reversed and multiplied by 0.65.
+- A simplified model in which continuing to accelerate into a boundary repeats small reflections. It has no static friction or contact solving and is not a rigorous physics simulation.
+- Only one fixed marker; no Slots are spawned or destroyed during updates. Disabling the module stops it, and re-enabling is designed to continue from the same local state. The stop button is an explicit reset.
 
-生成された通常モジュールは72 Slot・91 Component、初期化は14 Slot・26 Component。周辺UI・形状・native制御の宣言は26 Slot・48 Component。生成モジュールの数は補助構造を含み、ノード数とは区別する。周辺宣言の数には実行時の自動追加Componentを含めない。
+The separate InertialMarkerReset has 9 nodes. OnStart(OnlyHost=true) initializes the shared Running=false and Acceleration=0. The initial placement and replacement of this host-side initialization graph also act as reset boundaries. By design, a guest joining midway does not reset the shared controls. The user appreciated the previous example's structure of splitting initialization into a separate Flux, so it is kept separate from the normal processing this time as well.
 
-## 検証と限界
+The generated normal module is 72 Slots and 91 Components; the initialization is 14 Slots and 26 Components. The surrounding UI, shape, and native-control declarations are 26 Slots and 48 Components. The generated module counts include auxiliary structure and are distinct from node counts. The surrounding declaration counts do not include Components automatically added at runtime.
 
-Resonite 2026.9.18.82、ResoniteLink 0.13.1.0、Flux-SDK 1.9.0でReflection、check、build、deployを実施。
+## Verification and limitations
 
-- 時間経過プローブ16項目が成功。正方向の加速、加速度0での惰性、速度低下、負方向への切り替え、10回の範囲・速度上限確認、停止時の位置・速度・表示、実際のmarker Slotの原点復帰を確認した。
-- 慣性の初回プローブは観測前に端で反射して正の速度という条件を満たさなかった。加速度を0.04へ弱め、境界と減衰を分離した再検証が成功した。実装は変更していない。
-- 負の加速度で左端へ到達後、x=-0.7と正の速度0.019前後を観測。境界での速度反転を確認した。反射係数の数値精度や全フレームの範囲を保証する測定ではない。
-- manifestの停止ケース2項目が成功。宣言との差分は作成・更新・削除すべて0。
-- 前面・背面を撮影して可読性と背面カバーを確認。撮影用の一時Slotは削除済み。
-- 終了時はRunning=false、Acceleration=0、位置・速度0へ復元した。
+Reflection, check, build, and deploy were performed with Resonite 2026.9.18.82, ResoniteLink 0.13.1.0, and Flux-SDK 1.9.0.
 
-入力はCLIから既存操作フィールドへ書き込んだ。実際のクリック・ドラッグ、複数人での操作と途中参加、ワールド保存再読込、無効化と再有効化は未検証。単一ユーザーの観測を同期動作の証明としない。
+- All 16 items of the time-based probe passed. Confirmed: acceleration in the positive direction, inertia with acceleration 0, decreasing velocity, switching to the negative direction, 10 checks of range and velocity limits, position, velocity, and display when stopped, and the actual marker Slot returning to the origin.
+- The first inertia probe reflected at the edge before observation and did not meet the condition of positive velocity. Re-verification with the acceleration weakened to 0.04 and the boundary separated from damping succeeded. The implementation was not changed.
+- After reaching the left edge with negative acceleration, x=-0.7 and a positive velocity of about 0.019 were observed, confirming velocity reversal at the boundary. This is not a measurement that guarantees the numerical precision of the reflection coefficient or the range for every frame.
+- The 2 stop-case items in the manifest passed. The diff against the declaration was 0 for create, update, and delete alike.
+- The front and back were captured to check readability and the back cover. The temporary Slots used for capturing have been deleted.
+- At the end, Running=false, Acceleration=0, and position and velocity 0 were restored.
 
-## 再現
+Inputs were written from the CLI to the existing control fields. Actual clicking and dragging, operation by multiple people and late joining, saving and reloading the world, and disabling and re-enabling are unverified. Observations by a single user are not taken as proof of synchronized behavior.
 
-discoverで接続先を選び、既存stateを保持する。プローブ中は他の人がこの作例を操作しないこと。再デプロイ前は、展開・配置された既存グラフを確認する。
+## Reproduction
+
+Choose the target with discover, and keep the existing state. During probing, nobody else must operate this example. Before redeploying, check the existing graph that has been expanded and placed.
 
 ```powershell
 resoloop diff examples/inertial-marker.json --state .resoloop/state/inertial-marker.json --brief --url $studyUrl --json
@@ -60,4 +62,4 @@ resoloop test examples/inertial-marker.json --state .resoloop/state/inertial-mar
 ./examples/verify-inertial-marker.ps1 -Url $studyUrl -Probe -Report artifacts/inertial-marker-study/new-motion.json
 ```
 
-証跡はGit管理外の `artifacts/inertial-marker-study/`、成功した時間経過プローブは `motion-02.json`。次の候補は条件付き書き込みの成否にかかわらず試行回数を増やす「順序が必要な対照例」。
+Evidence is in `artifacts/inertial-marker-study/`, which is outside Git, and the successful time-based probe is `motion-02.json`. The next candidate is a "control example that requires ordering," which increases the attempt count regardless of whether a conditional write succeeds.
