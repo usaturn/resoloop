@@ -2,43 +2,43 @@
 
 # 時計塔テスト11の評価・統合改善計画
 
-2026-09-11。test11のレポート、採用コンセプト、最終全景・近景、動作と回避処理の記録を戦車の計画と照合した。
+2026-09-11。test11のレポート、採用コンセプト、最終全景・近景、動作と回避処理の記録を戦車の計画と照合しました。
 
-最終時計塔は126,522三角形、123,196展開頂点、5材質・10描画セクション。回転4部位、ピストンの往復、局所光のパルスを実値で確認し、再applyは56 noOps／変更0／import0。初稿の低い三角形数を目標にせず造形を増やし、smooth normal調整で形状を維持して頂点を減らした点は新方針に合う。一方、コンセプトの彫刻・密集機構・固有の摩耗は十分再現されておらず、126kという数字だけで美術品質の達成を判断しない。FPSは評価対象外。
+最終版の時計塔は、三角形数126,522、展開頂点数123,196、5材質・10描画セクションです。4部位の回転、ピストンの往復、局所光のパルスを実値で確認し、再適用では56 noOps／変更0／インポート0となりました。初稿の低い三角形数を目標にせず造形を増やし、スムース法線の調整によって形状を保ちながら頂点数を減らした点は、新方針に合致しています。一方、コンセプトにある彫刻・密集機構・固有の摩耗は十分に再現されておらず、126kという数字だけで美術品質を達成したとは判断しません。FPSは評価対象外です。
 
 ## 戦車計画からの変更
 
-| 優先 | 項目 | 対応と検証 |
+| 優先度 | 項目 | 対応と検証 |
 | --- | --- | --- |
-| P1・継続 | Nullable enum／書込みpreflight | strictと実書込みの変換を揃え、失敗をasset import前に検出。Linear/null/readbackを確認 |
-| P1・追加 | nested SyncObjectの偽差分 | 指定した子メンバーのみを再帰比較し、referenceと値を正規化。省略した既定値は無視、指定値のdriftは検知。initialFieldsへの逃避を不要にする |
-| P1・追加 | Slot fieldの所有判定 | 公開APIからSlot member IDを保持・inspectへ表示し、監査の所有集合へ含める。内部の回転／位置FieldDriveを内部参照と判定し、本当の外部参照は残す |
-| P1・継続 | 中断checkpoint復旧 | 作成時点から識別可能なprovider配置と、途中失敗／再接続の回帰。旧stateを根拠なくadoptしない |
-| P2・両テスト共通 | 階層／pivot保持 | 互換性を保つopt-in export。親子transformと可動中心を保持し、独自頂点rebaseを不要にする |
-| P2・継続 | PBR packing | 直結metallic／roughness画像を明示オプションでpackingし線形profileへ接続。任意node graph対応には広げない |
-| P2・両テスト共通 | bounds | ローカルmeshを参照して外形を計算。不明な場合はpivot由来／部分的であることを明示 |
-| P2・追加 | Slot vector入力 | JSON配列／objectと従来comma形式を共通化し、有限値・要素数を検査 |
-| P2・追加 | capture所有境界 | 実際の一時Slot親・IDとcleanup結果を結果に含める。親指定を増やす場合の座標変換は別途設計し、まず現状のRoot配下exact cleanupを可視化 |
-| P3・文書 | 動作例／画像保持 | Panner3DのtargetとRelativePositioner基準空間をReflectionで確認する手順、未使用packed画像の保持をスキルへ補足 |
+| P1・継続 | Nullable enum／書き込みの事前確認 | strictと実書き込みの変換処理を揃え、失敗をアセットのインポート前に検出します。Linear／null／読み戻しを確認します。 |
+| P1・追加 | 入れ子のSyncObjectの偽差分 | 指定した子メンバーのみを再帰比較し、参照と値を正規化します。省略した既定値は無視し、指定値のドリフトは検知して、initialFieldsへのフォールバックを不要にします。 |
+| P1・追加 | Slotフィールドの所有判定 | 公開APIから取得したSlotのmember IDを保持してinspectに表示し、監査の所有集合に含めます。内部の回転／位置FieldDriveを内部参照と判定し、真の外部参照は残します。 |
+| P1・継続 | 中断チェックポイントの復旧 | 作成時点から識別可能なプロバイダー配置と、途中失敗／再接続の回帰検証を行います。旧状態を根拠なく採用しません。 |
+| P2・両テスト共通 | 階層／ピボットの保持 | 互換性を保つオプトインのエクスポートとします。親子のトランスフォームと可動中心を保持し、独自の頂点リベースを不要にします。 |
+| P2・継続 | PBRパッキング | 直結のmetallic／roughness画像を明示オプションでパックし、線形プロファイルへ接続します。任意のノードグラフ対応には広げません。 |
+| P2・両テスト共通 | bounds | ローカルメッシュを参照して外形を計算します。不明な場合はピボット由来／部分的であることを明示します。 |
+| P2・追加 | Slotのベクトル入力 | JSONの配列／オブジェクト形式と従来のカンマ区切り形式を共通化し、有限値と要素数を検査します。 |
+| P2・追加 | captureの所有境界 | 実際の一時Slotの親・IDとクリーンアップ結果を出力に含めます。親指定を追加する場合の座標変換は別途設計し、まずは現状のRoot配下での正確なクリーンアップを可視化します。 |
+| P3・文書 | 動作例／画像保持 | Panner3DのtargetとRelativePositionerの基準空間をReflectionで確認する手順、および未使用のパック済み画像の保持についてスキルに補足します。 |
 
-実装順は書込みと再適用・監査の正しさを先行し、export改善とbounds、文書・配布を続ける。戦車計画の数値警告を設定可能にする案は引き続き将来候補で、今回は品質優先のスキル指示を維持する。完成船・戦車・時計塔の変更やFPS計測は行わない。実機mutationは専用の一時Slotで行い、再観測後に同一Slotだけを清掃する。NuGet公開は行わない。
+実装順は、書き込み・再適用・監査の正しさを優先し、続いてエクスポート改善とbounds、最後に文書・配布の順に進めます。戦車計画にあった数値警告を設定可能にする案は引き続き将来候補とし、今回は品質優先のスキル指示を維持します。完成済みの船・戦車・時計塔の変更やFPS計測は行いません。実機での変更操作は専用の一時Slotで行い、再観測後にその同一Slotだけをクリーンアップします。NuGetへの公開は行いません。
 
 ## 実装結果 — 0.1.0-preview.8
 
-上表の項目を実装した。Nullable enumは公開`Field_Nullable_Enum`を使用し、strictの事前変換をadapter内の実書込みと共有。Slotの公開field IDをCoreの汎用member情報へ保持し、監査の内部所有集合へ含めた。nested SyncObjectは指定した子のみを再帰比較し、list内の入れ子も同じ規則で照合する。数値型表現の差を正規化し、dictionaryは余分な要素も差分として扱う。
+上記の表の項目を実装しました。Nullable enumには公開の`Field_Nullable_Enum`を使用し、strictでの事前変換をアダプター内の実書き込みと共有しました。Slotの公開フィールドIDをCoreの汎用member情報に保持し、監査の内部所有集合に含めました。入れ子のSyncObjectは指定した子のみを再帰比較し、リスト内の入れ子も同じ規則で照合します。数値型の表現差を正規化し、ディクショナリでは余分な要素も差分として扱います。
 
-providerの再識別は別の名前付きSlotを既定とし、旧出力は`--legacy-root-providers`で維持する。旧checkpointの曖昧性は勝手に解消せず、候補確認と旧stateの識別根拠が不足している旨を診断する。`--preserve-hierarchy`、`--pack-pbr`を追加し、任意shader graph／animation／shearの黙示変換は行わない。boundsは現在のローカルmeshファイルから計算し、取得不可時は精度を明示する。captureは親指定を追加せず、現行の一時Slotとcleanup結果を可視化した。
+プロバイダーの再識別には別の名前付きSlotを使う方式を既定とし、旧出力は`--legacy-root-providers`で維持します。旧チェックポイントの曖昧性は勝手に解消せず、候補確認と、旧状態の識別根拠が不足している旨を診断として報告します。`--preserve-hierarchy`と`--pack-pbr`を追加し、任意のシェーダーグラフ／アニメーション／シアーの暗黙の変換は行いません。boundsは現在のローカルメッシュファイルから計算し、取得できない場合は精度を明示します。captureでは親指定を追加せず、現行の一時Slotとクリーンアップ結果を可視化しました。
 
 ### 検証
 
-- ビルド警告0／エラー0、通常単体テスト185件成功。solutionのintegration9項目は通常実行ではopt-in guardにより実機処理を行わない。
-- Blender 5.2.1 LTSで14件成功。n-gon／画像回帰に加え、階層pivot・非一様scale・鏡映の法線／表裏、provider配置とlegacy配置、PBR中間値0.25とsmoothness 0.3、画像寸法不一致の明示失敗を確認。
-- port34409の専用一時Slotで実機テスト2件成功。Nullable enumのLinear／null／数値0の書込みreadback、不正enumのmutation前失敗、nested再applyの0更新、内部FieldDrive監査を確認。Blender最小propのimportと再apply0変更・0再import、640×480 captureとcleanup結果も検証し、画像を視認した。一時SlotはfinallyでID・名前を再観測して削除。
-- 完成時計塔を変更せず監査。以前externalだった内部FieldDrive5件が内部へ移り、internal31／external5。残る5件は共有shaderであり自動許可していない。Grabbableなし警告と保存再spawnの未検証は維持。
-- 完成時計塔の宣言＋ローカルmeshからboundsを再計算し、min[30.40,0,39.92]／max[40.24,16.18,49.05]、kind=geometry。test11がmeshから求めたrest外形と一致。
-- 戦車の編集用`artifacts/tank.blend`を`--preserve-hierarchy --pack-pbr`で直接export成功。26,032三角形・48,093頂点・6mesh・1材質・3画像を保ち、Linear packed providerと親子／pivotを生成。旧adapt_bundle.pyを使わない出力を開発側`artifacts/feedback/tank-native`に保存。
-- 時計塔の編集用blendも`--preserve-hierarchy`で直接exportし、126,522三角形・123,196頂点・5材質・10sectionsを維持。開発側`artifacts/feedback/clocktower-native`へ保存。両原本と完成世界コンテンツは変更していない。既存のnative動作追加まで自動変換したわけではない。
-- 名前付きproviderの作成途中3地点で中断と再接続を模擬し、同じstateで重複なしに収束。nested参照の同値no-opと実drift検知、真の外部Slot fieldの拒否、boundsが取得できない場合、JSON／commaのvectorを回帰検証。
-- 改訂した4スキルのquick_validate成功。品質優先・FPS対象外の方針を保持。
+- ビルドは警告0／エラー0で、通常の単体テスト185件が成功しました。ソリューション内の統合テスト9項目は、通常実行ではオプトインガードにより実機処理を行いません。
+- Blender 5.2.1 LTSで14件が成功しました。n-gon／画像の回帰検証に加え、階層のピボット、非一様スケールや鏡映における法線／表裏、プロバイダー配置とレガシー配置、PBR中間値0.25とsmoothness 0.3、および画像寸法が一致しない場合の明示的な失敗を確認しました。
+- ポート34409の専用一時Slotで実機テスト2件が成功しました。Nullable enumにおけるLinear／null／数値0の書き込み読み戻し、不正なenumによる変更前の失敗、入れ子の再適用での更新0件、および内部FieldDriveの監査を確認しました。Blender最小プロップのインポートと再適用での変更0・再インポート0、さらに640×480のcaptureとクリーンアップ結果も検証し、画像を目視で確認しました。一時Slotはfinally内でIDと名前を再観測したうえで削除しました。
+- 完成済みの時計塔を変更せずに監査しました。以前はexternalだった5件の内部FieldDriveが内部へ移り、internal 31／external 5となりました。残る5件は共有シェーダーであり、自動許可はしていません。Grabbableなしの警告と、保存・再スポーンの未検証状態は維持しています。
+- 完成済みの時計塔の宣言とローカルメッシュからboundsを再計算したところ、min[30.40,0,39.92]／max[40.24,16.18,49.05]、kind=geometryとなりました。test11がメッシュから求めた静止時の外形と一致しています。
+- 戦車の編集用`artifacts/tank.blend`を`--preserve-hierarchy --pack-pbr`で直接エクスポートすることに成功しました。三角形26,032・頂点48,093・6メッシュ・1材質・3画像を保ち、Linearパック済みのプロバイダーと親子関係／ピボットを生成しました。旧adapt_bundle.pyを使わない出力は、開発側の`artifacts/feedback/tank-native`に保存しました。
+- 時計塔の編集用blendファイルも`--preserve-hierarchy`で直接エクスポートし、三角形126,522・頂点123,196・5材質・10セクションを維持しました。出力は開発側の`artifacts/feedback/clocktower-native`に保存しています。両原本と完成済みのワールドコンテンツは変更していません。また、既存のネイティブ動作の追加まで自動変換したわけではありません。
+- 名前付きプロバイダーの作成途中の3地点で中断と再接続を模擬し、同じ状態で重複なく収束しました。入れ子参照における同値no-opと実際のドリフト検知、真の外部Slotフィールドの拒否、boundsが取得できないケース、およびJSON／カンマ形式のベクトルについて回帰検証を行いました。
+- 改訂した4つのスキルについてquick_validateが成功しました。品質優先・FPS対象外の方針は維持しています。
 
-公開API根拠: [pinned enum wrappers](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/DataModel/Fields/Field_Enum.cs)、[pinned Slot model](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/DataModel/Slot.cs)。Link固有モデルはadapter内に留めている。
+公開APIの根拠: [固定版のenumラッパー](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/DataModel/Fields/Field_Enum.cs)、[固定版のSlotモデル](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/DataModel/Slot.cs)。Link固有のモデルはアダプター内に留めています。

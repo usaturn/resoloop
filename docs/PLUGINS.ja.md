@@ -2,53 +2,53 @@
 
 # ResoLoop のプラグイン
 
-プラグインは1つの ResoLoop プロジェクトにコマンド、スキル、UIX レシピ、tools の検査を追加するパッケージです。このガイドはプラグインを導入する人（[利用者向け](#利用者向け)）と、プラグインを書く人（[作者向け](#作者向け)）に向けた文書です。今のコードの動作を書いたもので、今後の予定は書いていません。
+プラグインは、1つの ResoLoop プロジェクトにコマンド、スキル、UIX レシピ、ツール検査を追加するパッケージです。このガイドは、プラグインを導入する人（[利用者向け](#利用者向け)）と作成する人（[作者向け](#作者向け)）に向けて書かれています。現在のコードの動作を説明したものであり、今後の予定は含みません。
 
 ## 概要
 
-プラグインは次の4つの機能のどれでも提供できます。どれも必須ではありません。manifest だけのパッケージも有効です。
+プラグインは次の4つの機能のうち、任意の組み合わせを提供できます。どれも必須ではなく、マニフェストだけのパッケージも有効です。
 
-| 機能 | できること | manifest の欄 |
+| 機能 | できること | マニフェストのフィールド |
 | --- | --- | --- |
-| 外部コマンド | `resoloop [--project DIR] COMMAND [ARGUMENTS...]` で、プラグインが宣言したプログラムを実行します。`COMMAND` より後ろはすべて、そのプログラムへそのまま渡ります。 | `commands` |
-| スキルの配布 | `resoloop init` と `resoloop skills sync` が、プラグインのスキルのディレクトリを `<project>/.agents/skills/<skill>/` へコピーします。 | `skills` |
+| 外部コマンド | `resoloop [--project DIR] COMMAND [ARGUMENTS...]` で、プラグインが宣言したプログラムを実行します。`COMMAND` より後ろはすべて、そのプログラムへそのまま渡されます。 | `commands` |
+| スキルの配布 | `resoloop init` と `resoloop skills sync` が、プラグインのスキルディレクトリを `<project>/.agents/skills/<skill>/` へコピーします。 | `skills` |
 | UIX レシピ | `resoloop uix recipe list`、`describe`、`export` と、宣言ファイルの `$recipe` キーが `<plugin-name>:<recipe-name>` を受け付けます。 | `recipes` |
-| tools の検査 | `resoloop doctor` が、プラグインに必要な外部ツールが `PATH` にあるかを調べ、`plugin:<plugin-name>:<tool-name>` として報告します。 | `tools` |
+| ツール検査 | `resoloop doctor` が、プラグインに必要な外部ツールが `PATH` にあるかを調べ、`plugin:<plugin-name>:<tool-name>` として報告します。 | `tools` |
 
-最初に知っておくことは次のとおりです。
+最初に知っておくべき点は次のとおりです。
 
-- **使っている ResoLoop がプラグインに対応しているかを確かめてください。** NuGet で公開されている ResoLoop 0.2.0 には、プラグインの機能がありません。プラグインの機能があるソースからのビルドも、`resoloop version` は `0.2.0` と表示することがあります。2つの見分けには `resoloop help` を使ってください。プラグインの機能があるビルドだけが、`plugin install` の行を持ちます。行が無い場合は、ソースからビルドしてください（`dotnet build ResoLoop.slnx`）。
-- **プラグインは1つのプロジェクトに属します。** プロジェクトは `.resoloop.json` があるディレクトリです（`resoloop init` が作ります）。プラグインは `<project>/.resoloop/plugins/<name>/` へ導入され、グローバルには導入されません。
-- **導入してもプラグインのコードは実行されません。** 導入ではファイルのコピー（または Git のオブジェクトからの書き出し）、manifest の検証、SHA-256 のハッシュの記録だけを行います。導入の後に、プラグインの manifest が指定したプログラムを起動するのは、プラグインのコマンドの実行と `resoloop doctor` の2つです。`doctor` は manifest が宣言した tools を実行します（[doctor](#doctor) を参照）。どちらも、プラグインのパッケージの中のコードを実行できます。
-- **プラグインのコマンドと `doctor` の tools の検査は、利用者の権限で動きます。** プラグインは署名されておらず、サンドボックスの中でも動きません。自分で書いていないプラグインを導入する前に、[安全と制限](#安全と制限)を読んでください。
-- **プラグインのコマンドは Linux と Windows でだけ動きます。** このガイドのコマンドと出力は Linux で実行したものです。規則と上限についての記述はコードで確かめ、可能なものは Linux で実行しました。Windows では実行していません。
+- **使っている ResoLoop がプラグインに対応しているかを確認してください。** NuGet で公開されている ResoLoop 0.2.0 にはプラグイン機能がありません。ソースからビルドしたプラグイン対応版でも、`resoloop version` は `0.2.0` と表示されることがあります。両者を見分けるには `resoloop help` を使ってください。プラグイン対応ビルドでのみ、`plugin install` の行が表示されます。その行がない場合は、ソースからビルドしてください（`dotnet build ResoLoop.slnx`）。
+- **プラグインは1つのプロジェクトに属します。** プロジェクトは `.resoloop.json` があるディレクトリです（`resoloop init` で作成されます）。プラグインは `<project>/.resoloop/plugins/<name>/` に導入され、グローバルには導入されません。
+- **導入してもプラグインのコードは実行されません。** 導入ではファイルのコピー（または Git オブジェクトからの書き出し）、マニフェストの検証、SHA-256 ハッシュの記録だけを行います。導入後にプラグインのマニフェストが指定したプログラムを起動するのは、プラグインコマンドの実行と `resoloop doctor` の2つです。`doctor` はマニフェストで宣言されたツールを実行します（[doctor](#doctor) を参照）。どちらも、プラグインパッケージ内のコードを実行する可能性があります。
+- **プラグインコマンドと `doctor` のツール検査は、利用者の権限で実行されます。** プラグインは署名されておらず、サンドボックス内でも動作しません。自分で作成したものではないプラグインを導入する前に、[安全と制限](#安全と制限)を読んでください。
+- **プラグインコマンドは Linux と Windows でのみ動作します。** このガイドのコマンドと出力は Linux で実行したものです。規則や上限に関する記述はコードで確認し、可能なものは Linux で実際に実行して確かめています。Windows では実行していません。
 
-4つの機能をすべて使う最小の例が、[`examples/plugins/hello/`](../examples/plugins/hello/) にあります。次のクイックスタートで、この例を導入します。
+4つの機能をすべて使う最小の例が [`examples/plugins/hello/`](../examples/plugins/hello/) にあります。次のクイックスタートで、この例を導入します。
 
 ## クイックスタート
 
-> ソースからビルドした ResoLoop 0.2.0 で確認（Linux）。この注記と下の置き換えの規則は、クイックスタートだけでなく、このガイドのすべての出力例に当てはまります。クイックスタートの出力は、記載した順にコマンドを実行して得たものです。マシンによって変わる値は表のとおりに置き換えてあり、ほかは編集していません。`…` だけの行は、省略した行を表します。JSON の出力では、パスの ASCII 以外の文字が `\uXXXX` のエスケープで書かれるため、`作業 ワールド` のようなパスは、入力したとおりには表示されません。
+> ソースからビルドした ResoLoop 0.2.0 で確認（Linux）。この注記と下のプレースホルダー規則は、クイックスタートだけでなく、このガイドのすべての出力例に適用されます。クイックスタートの出力は、記載した順にコマンドを実行して得たものです。環境によって変わる値は表のとおりに置き換えてあり、それ以外は編集していません。`…` だけの行は省略された行を表します。JSON 出力では、パスに含まれる非 ASCII 文字が `\uXXXX` 形式でエスケープされるため、`作業 ワールド` のようなパスは入力したとおりには表示されません。
 
 | 表記 | 表すもの |
 | --- | --- |
 | `<project>` | ResoLoop プロジェクトの絶対パス（`$PROJECT`） |
 | `<source>` | プラグインの導入元ディレクトリの絶対パス（`$SOURCE`） |
 | `<source-url>` | プラグインの Git コピーの `file://` URL（パーセントエンコード済み） |
-| `<sha>` | Git のコミット SHA の全体（16進数 40 文字） |
-| `<sha256>` | SHA-256 のダイジェスト（16進数 64 文字） |
+| `<sha>` | 完全な Git コミット SHA（16進数 40 文字） |
+| `<sha256>` | SHA-256 ダイジェスト（16進数 64 文字） |
 | `<uv-path>` | `PATH` で見つかった `uv` の絶対パス |
 | `<uv-version-line>` | `uv --version` が出力する最初の行 |
-| `<python-version>`、`<python-path>` | `uv` が選んだ Python |
-| `<host-argv>` | ResoLoop を起動する文字列の JSON 配列です。ResoLoop の起動のしかたによって変わり、インストール済みのツールまたは apphost なら要素は1つ、`dotnet resoloop.dll` なら2つです。 |
+| `<python-version>`、`<python-path>` | `uv` が選択した Python |
+| `<host-argv>` | ResoLoop を起動する文字列の JSON 配列。ResoLoop の起動方法によって変わり、インストール済みのツールまたは apphost なら要素は1つ、`dotnet resoloop.dll` なら2つになります。 |
 
 前提条件は次のとおりです。
 
-- プラグインに対応した `resoloop` が `PATH` にあること。チェックアウトからビルドする場合（`dotnet build ResoLoop.slnx`）は、`exec dotnet "<checkout>/src/RLoop.Cli/bin/Debug/net11.0/resoloop.dll" "$@"` を書いた、`resoloop` という名前のラッパースクリプトがあれば足ります。
-- `git` が `PATH` にあること。導入処理は常に `git` を使い、ローカルのディレクトリの分類にも使います。
-- `uv` が `PATH` にあること。例のコマンドは `uv` 経由で動きます。`uv` は Python 3.10 以降を探し、見つからなければダウンロードすることがあります。
-- `jq` は任意です。以下のコマンドは JSON の出力から欄を取り出すためにだけ `jq` を使います。
+- プラグインに対応した `resoloop` が `PATH` にあること。ソースをチェックアウトしてビルドする場合（`dotnet build ResoLoop.slnx`）は、`exec dotnet "<checkout>/src/RLoop.Cli/bin/Debug/net11.0/resoloop.dll" "$@"` と書いた `resoloop` という名前のラッパースクリプトを用意すれば十分です。
+- `git` が `PATH` にあること。導入処理は常に `git` を使用し、ローカルディレクトリの分類にも使います。
+- `uv` が `PATH` にあること。例のコマンドは `uv` 経由で動作します。`uv` は Python 3.10 以降を探し、見つからなければダウンロードすることがあります。
+- `jq` は任意です。以下のコマンドでは、JSON 出力からフィールドを取り出すためだけに `jq` を使います。
 
-コマンドはシェル変数を使っており、すべての使用箇所を引用符で囲んでいるため、空白や ASCII 以外の文字を含むパスでも動きます。
+コマンドではシェル変数を使用し、すべての参照箇所を引用符で囲んでいるため、空白や非 ASCII 文字を含むパスでも動作します。
 
 **1. プロジェクトを作ります。** 既存のプロジェクトを使うか、新しく作ります。
 
@@ -64,7 +64,7 @@ initialized <project>
 …
 ```
 
-**2. 例を作業用ディレクトリへコピーします。** 例は ResoLoop のリポジトリの中にあり、`plugin install` が受け付ける Git のディレクトリは作業ツリーのルートだけなので、このリポジトリのサブディレクトリは `PLUGIN_SOURCE_INVALID` で拒否されます。どの Git リポジトリの外にもあり、プロジェクトと重ならないディレクトリへコピーしてください。
+**2. 例を作業用ディレクトリへコピーします。** 例は ResoLoop リポジトリ内にあり、`plugin install` が受け付ける Git ディレクトリは作業ツリーのルートだけなので、このリポジトリのサブディレクトリは `PLUGIN_SOURCE_INVALID` で拒否されます。どの Git リポジトリにも属さず、プロジェクトとも重ならないディレクトリへコピーしてください。
 
 ```bash
 RESOLOOP_REPO=/path/to/resoloop     # your checkout of the ResoLoop repository
@@ -72,7 +72,7 @@ SOURCE="$(mktemp -d)/hello"
 cp -r "$RESOLOOP_REPO/examples/plugins/hello" "$SOURCE"
 ```
 
-コピーを別の Git リポジトリの中に置く必要がある場合は、コピーで `git init` を実行し、コピーのディレクトリ（そのコピー自身のルート）を渡してください。
+コピーを別の Git リポジトリ内に置く必要がある場合は、コピー先で `git init` を実行し、そのディレクトリ（コピー自身のルート）を渡してください。
 
 **3. 導入します。**
 
@@ -95,7 +95,7 @@ resoloop plugin list --project "$PROJECT"
 hello  1.0.0
 ```
 
-**5. プラグインのコマンドを実行します。** このコマンドは受け取った引数を1行に1つずつすべて出力し（空の引数は空行になります）、そのあとに `RESOLOOP_PLUGIN_*` 変数を出力します。
+**5. プラグインコマンドを実行します。** このコマンドは受け取った引数を1行に1つずつすべて出力し（空の引数は空行になります）、そのあとに `RESOLOOP_PLUGIN_*` 変数を出力します。
 
 ```bash
 resoloop --project "$PROJECT" hello one "two words" "" -- --project=x "日本語 引数"
@@ -117,14 +117,14 @@ RESOLOOP_PLUGIN_HOST_ARGV=<host-argv>
 RESOLOOP_PLUGIN_HOST_VERSION=0.2.0
 ```
 
-コマンド名より前に置けるのは `--project` だけです。上の `--`、`--project=x`、空文字列は変更されずにプラグインへ届きました。最初の実行では、`uv` が次のような進捗の行も stderr に出力します。`uv` はほかの行を出力することもあります。たとえば `VIRTUAL_ENV` が設定されていると警告の行が出ますが、ResoLoop が `UV_PROJECT_ENVIRONMENT` を設定するため、この警告は影響しません。上の出力は stdout で、変わりません。
+コマンド名より前に置けるのは `--project` だけです。上の例では、`--`、`--project=x`、空文字列がそのままプラグインへ渡されています。初回の実行では、`uv` が次のような進捗行も stderr に出力します。`uv` はほかの行を出力することもあります（たとえば `VIRTUAL_ENV` が設定されていると警告が出ますが、ResoLoop が `UV_PROJECT_ENVIRONMENT` を設定するため影響はありません）。上の出力は stdout の内容であり、変わりません。
 
 ```output
 Using CPython <python-version> interpreter at: <python-path>
 Creating virtual environment at: .resoloop/plugins/hello/data/.venv
 ```
 
-**6. プラグインのスキルを配布します。** 最初の同期の前は、プラグインのスキルのファイルが `.agents/skills/` にないため、`--check` が失敗します。
+**6. プラグインのスキルを配布します。** 初回の同期前は、プラグインのスキルファイルが `.agents/skills/` に存在しないため、`--check` が失敗します。
 
 ```bash
 resoloop skills sync "$PROJECT" --check
@@ -135,7 +135,7 @@ SKILL_SYNC_REQUIRED: Bundled skills or their lock need synchronization.
   next: Review the reported paths, then run resoloop skills sync --update.
 ```
 
-このメッセージは同梱スキルのことしか述べていませんが、ここで同期が必要なのはプラグインのファイルです。`--json` を付けると、失敗した `--check` は **stderr** にエラーオブジェクトを出力し、stdout には何も出力しません。プラグインの結果は `error.context.report.plugins` にあります（`2>&1 >/dev/null` は stderr をパイプへ送り、stdout を捨てます）。
+このメッセージは同梱スキルについてのみ言及していますが、ここで同期が必要なのはプラグイン側のファイルです。`--json` を付けると、失敗した `--check` は **stderr** にエラーオブジェクトを出力し、stdout には何も出力しません。プラグインの結果は `error.context.report.plugins` に入ります（`2>&1 >/dev/null` は stderr をパイプへ送り、stdout を捨てます）。
 
 ```bash
 resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.context.report.plugins
@@ -145,7 +145,7 @@ resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.co
 {"mode":"check","synchronized":false,"updated":[],"files":[{"plugin":"hello","skill":"hello-guide","path":".agents/skills/hello-guide/SKILL.md","status":"missing","packageHash":"<sha256>"}],"retained":[]}
 ```
 
-`status` は `missing` で、プラグインのスキルのファイルがまだ書かれていないことを示します。では書き込みます。
+`status` が `missing` になっており、プラグインのスキルファイルがまだ書き込まれていないことを示しています。では書き込みます。
 
 ```bash
 resoloop skills sync "$PROJECT" --update
@@ -157,7 +157,7 @@ skills update: synchronized=True
 …
 ```
 
-テキストの出力に並ぶのは同梱スキルだけです。コマンドが成功したときは、プラグインの結果が JSON 出力の `plugins` キー（`data.plugins`）にあります。上のように失敗した場合は、`error.context.report.plugins` へ移ります。
+テキスト出力に表示されるのは同梱スキルだけです。コマンドが成功した場合、プラグインの結果は JSON 出力の `plugins` キー（`data.plugins`）に入ります。上のように失敗した場合は、`error.context.report.plugins` に出力されます。
 
 ```bash
 resoloop skills sync "$PROJECT" --check --json | jq -c .data.plugins
@@ -167,7 +167,7 @@ resoloop skills sync "$PROJECT" --check --json | jq -c .data.plugins
 {"mode":"check","synchronized":true,"updated":[],"files":[{"plugin":"hello","skill":"hello-guide","path":".agents/skills/hello-guide/SKILL.md","status":"current","packageHash":"<sha256>","installedHash":"<sha256>","recordedHash":"<sha256>","recordedPlugin":"hello"}],"retained":[]}
 ```
 
-（ここで `jq` は、1つのキーを取り出すためにだけ使っています。）配布されたファイルは、パッケージのファイルと同じバイト列です。
+（ここで `jq` は1つのキーを取り出すためだけに使っています。）配布されたファイルは、パッケージ内のファイルとバイト単位で同一です。
 
 ```bash
 cmp "$PROJECT/.agents/skills/hello-guide/SKILL.md" "$SOURCE/skills/hello-guide/SKILL.md" && echo identical
@@ -177,7 +177,7 @@ cmp "$PROJECT/.agents/skills/hello-guide/SKILL.md" "$SOURCE/skills/hello-guide/S
 identical
 ```
 
-**7. プラグインの UIX レシピを見ます。** プラグインのレシピは `<plugin-name>:<recipe-name>` という名前です。
+**7. プラグインの UIX レシピを確認します。** プラグインのレシピには `<plugin-name>:<recipe-name>` という名前が付きます。
 
 ```bash
 resoloop uix recipe describe hello:hello-card --project "$PROJECT"
@@ -196,7 +196,7 @@ resoloop uix recipe describe hello:hello-card --project "$PROJECT"
 }
 ```
 
-**8. doctor を実行します。** doctor は本体の検査と並べて、プラグインが宣言した tools（ここでは `uv`）を検査します。
+**8. doctor を実行します。** doctor は本体の検査とあわせて、プラグインが宣言したツール（ここでは `uv`）を検査します。
 
 ```bash
 resoloop doctor --project "$PROJECT"
@@ -208,7 +208,7 @@ resoloop doctor --project "$PROJECT"
 …
 ```
 
-本体の項目と最後の `ready` の行は、環境によって変わります（ResoniteLink の URL がないと `resonite-link-url` が失敗し、doctor は `not ready: resolve required checks above` で終わります）。どちらの場合も終了コードは 0 です。`plugin:*` の項目は別に読んでください。[doctor](#doctor) を参照してください。
+本体の項目と最後の `ready` の行は環境によって変わります（ResoniteLink の URL が未設定だと `resonite-link-url` が失敗し、doctor は `not ready: resolve required checks above` と出力して終了します）。いずれの場合も終了コードは 0 です。`plugin:*` の項目は本体とは別に確認してください。詳しくは [doctor](#doctor) を参照してください。
 
 **9. プラグインを削除します。** `plugin remove` は、プラグインの `data/` ディレクトリも削除するため、`--yes` が必要です。
 
@@ -228,7 +228,7 @@ resoloop plugin remove hello --yes --project "$PROJECT"
 removed hello
 ```
 
-導入ディレクトリはなくなりますが、`.agents/skills/` へ配布されたスキルは残り、retained として記録されます。
+導入ディレクトリは削除されますが、`.agents/skills/` に配布されたスキルは残り、保持対象（`retained`）として記録されます。
 
 ```bash
 resoloop plugin list --project "$PROJECT"
@@ -242,7 +242,7 @@ SKILL.md
 [{"plugin":"hello","path":".agents/skills/hello-guide/SKILL.md","recordedHash":"<sha256>"}]
 ```
 
-**10. Git URL から導入します（任意）。** Git の導入元には、URL と `--ref` が必要です。例の Git コピーを作り、`file://` URL から導入します（`git commit` には `user.name` と `user.email` の設定が必要です）。
+**10. Git URL から導入します（任意）。** Git の導入元には URL と `--ref` が必要です。例の Git コピーを作成し、`file://` URL から導入します（`git commit` には `user.name` と `user.email` の設定が必要です）。
 
 ```bash
 GITSRC="$(mktemp -d)/hello"
@@ -257,17 +257,17 @@ resoloop plugin install "file://$GITSRC" --ref main --project "$PROJECT" --json
 {"ok":true,"data":{"name":"hello","version":"1.0.0","installDirectory":"<project>/.resoloop/plugins/hello","source":{"kind":"git","location":"<source-url>","ref":"main"},"commit":"<sha>"}}
 ```
 
-`commit` は、`--ref` が解決したコミットです。使い方は[導入元の確かめ方](#導入元の確かめ方)を参照してください。
+`commit` は `--ref` の解決先となったコミットです。使い方は[導入元の確かめ方](#導入元の確かめ方)を参照してください。
 
 ## 利用者向け
 
 ### プロジェクトの決め方
 
-- `--project DIR` は、プロジェクトのディレクトリを指定します。そのディレクトリに `.resoloop.json` が必要で、なければコマンドは `PLUGIN_PROJECT_NOT_FOUND` で止まります。例外は `doctor` です。止まらずに、失敗した `plugins` の項目を1つ出力し（`[fail] plugins: PLUGIN_PROJECT_NOT_FOUND: …`）、終了コードは 0 のままです（[doctor](#doctor) を参照）。
-- `--project` がないと、`plugin install`、`plugin list`、`plugin remove`、プラグインのコマンド、`doctor`、`uix recipe` は、カレントディレクトリから上へ向かって `.resoloop.json` を探します。見つからないと、`plugin install`、`plugin list`、`plugin remove` は `PLUGIN_PROJECT_NOT_FOUND` で失敗し、プラグインのコマンド名は未知の名前になります（`UNKNOWN_COMMAND`。`--project DIR` を渡してください）。`doctor` と `uix recipe` は失敗しません。`doctor` にはプラグインの項目がなく、`uix recipe` は本体のレシピだけを知っています。
-- `init [DIRECTORY]` と `skills sync [DIRECTORY]` は指定したディレクトリ（既定はカレントディレクトリ）をそのまま使い、上へは探しません。そのディレクトリがプロジェクトのルートでないと、何も表示されないまま、プラグインのスキルが配布されません。
-- プラグインのレシピを使う宣言ファイル（`validate`、`diff`、`apply` など）は、そのファイルのディレクトリから上へ向かって、プロジェクトを探します。`--project` は参照されません。
-- プラグインのコマンドでは、`--project` はコマンド名より前にだけ、1回だけ指定できます（`--project DIR` または `--project=DIR`）。
+- `--project DIR` はプロジェクトのディレクトリを指定します。そのディレクトリには `.resoloop.json` が必要で、存在しない場合は `PLUGIN_PROJECT_NOT_FOUND` で終了します。例外は `doctor` で、エラー終了せずに失敗した `plugins` 項目を1つ出力し（`[fail] plugins: PLUGIN_PROJECT_NOT_FOUND: …`）、終了コード 0 のまま終了します（[doctor](#doctor) を参照）。
+- `--project` を省略した場合、`plugin install`、`plugin list`、`plugin remove`、プラグインコマンド、`doctor`、`uix recipe` は、カレントディレクトリから親ディレクトリ方向へ `.resoloop.json` を探索します。見つからない場合、`plugin install`、`plugin list`、`plugin remove` は `PLUGIN_PROJECT_NOT_FOUND` で失敗し、プラグインコマンド名は未知のコマンドとして扱われます（`UNKNOWN_COMMAND`。`--project DIR` を指定してください）。一方、`doctor` と `uix recipe` は失敗しません。`doctor` はプラグインの項目を出力せず、`uix recipe` は本体のレシピだけを認識します。
+- `init [DIRECTORY]` と `skills sync [DIRECTORY]` は指定したディレクトリ（既定はカレントディレクトリ）をそのまま使い、親ディレクトリへは探索しません。そのディレクトリがプロジェクトのルートでない場合、何も表示されないまま、プラグインのスキルは配布されません。
+- プラグインのレシピを使う宣言ファイル（`validate`、`diff`、`apply` など）では、そのファイルのあるディレクトリから親ディレクトリ方向へプロジェクトを探索します。`--project` は参照されません。
+- プラグインコマンドでは、`--project` はコマンド名より前に1回だけ指定できます（`--project DIR` または `--project=DIR`）。
 
 ### 導入
 
@@ -275,27 +275,27 @@ resoloop plugin install "file://$GITSRC" --ref main --project "$PROJECT" --json
   resoloop plugin install SOURCE [--ref GIT_REF] [--project DIR] [--json]
 ```
 
-`SOURCE` は、次の2種類のどちらかです。
+`SOURCE` には次の2種類を指定できます。
 
-**ローカルのディレクトリ。** Git の作業ツリーのルートか、どの Git リポジトリの中にもないディレクトリのどちらかでなければなりません。
+**ローカルディレクトリ。** Git の作業ツリーのルートか、どの Git リポジトリにも属さないディレクトリのどちらかでなければなりません。
 
-- Git の作業ツリーでは追跡されているファイルと、無視されていない未追跡のファイルを導入します（`git ls-files --cached --others --exclude-standard`）。無視されているファイル（たとえば `.venv/`）は導入されません。
-- Git の外のディレクトリではすべてのファイルを導入します。その中のどこかに `.git` があると、読み飛ばされずに拒否されます。
-- Git の作業ツリーのサブディレクトリは、`PLUGIN_SOURCE_INVALID` で拒否されます（`A local Git source must be the working tree root.`）。ベアリポジトリも同じです。パッケージを外へコピーするか、コピーで `git init` を実行してください。
-- 導入元のディレクトリとプロジェクトのディレクトリは、互いを含んではいけません（`PLUGIN_SOURCE_INVALID`: `Plugin source and project directories must not overlap.`）。`file://` URL でも同じです。
-- `--ref` は、ディレクトリと一緒には使えません。
-- コピーはその時点のファイルのスナップショットです。記録には導入元のディレクトリはありますが、リビジョンはありません（`commit` は `null` です）。
+- Git の作業ツリーでは、追跡中のファイルと、無視されていない未追跡のファイルを導入します（`git ls-files --cached --others --exclude-standard`）。無視されているファイル（たとえば `.venv/`）は導入されません。
+- Git 管理外のディレクトリではすべてのファイルを導入します。その中のどこかに `.git` があると、スキップされずに拒否されます。
+- Git の作業ツリーのサブディレクトリは `PLUGIN_SOURCE_INVALID` で拒否されます（`A local Git source must be the working tree root.`）。ベアリポジトリも同様です。パッケージをリポジトリ外へコピーするか、コピー先で `git init` を実行してください。
+- 導入元のディレクトリとプロジェクトのディレクトリは、一方がもう一方を含んではいけません（`PLUGIN_SOURCE_INVALID`: `Plugin source and project directories must not overlap.`）。`file://` URL でも同様です。
+- `--ref` はディレクトリ指定とは併用できません。
+- コピーはその時点のファイルのスナップショットです。記録には導入元のディレクトリが残りますが、リビジョンは記録されません（`commit` は `null` です）。
 
 **Git URL（`--ref` 付き）。**
 
 - 受け付ける URL の形式は `http://`、`https://`、`ssh://`、`git://`、`file://` の URL と、scp 形式の `[user@]host:path` です。どの形式でも `--ref` が必要で、`file://` も例外ではありません（`PLUGIN_GIT_REF_REQUIRED`）。
-- URL に資格情報を入れないでください。`http`、`https`、`git`、`file` の URL ではユーザー情報が、`ssh` の URL ではパスワードが拒否されます。クエリ文字列とフラグメントも拒否されます。認証は ResoLoop の外で設定してください（SSH エージェント、資格情報ヘルパー）。導入処理が入力を求めることはありません。
-- `--ref` にはブランチ、タグ、`HEAD`、完全な ref 名、コミット SHA を指定できます。短い名前が複数の ref に一致し、それらが異なるコミットを指す場合、導入は `PLUGIN_SOURCE_INVALID` で失敗し、完全な ref 名を求めます。リビジョンを正確に固定するには、コミット SHA の全体を使ってください。
-- 導入処理はフックを無効にして、リポジトリを staging ディレクトリへベアでクローンし、解決したコミットのファイルを Git のオブジェクトから書き出します。ツリーをチェックアウトすることも、パッケージのコードを実行することもありません。書き出すのは通常のファイル（モード 100644 または 100755）だけで、シンボリックリンク、サブモジュール、`.git` の要素を含むパスは拒否されます。
-- ResoLoop は、ref が解決したコミットを記録します。その後にブランチを追従することはありません。
+- URL に資格情報を含めないでください。`http`、`https`、`git`、`file` の URL ではユーザー情報が、`ssh` の URL ではパスワードが拒否されます。クエリ文字列とフラグメントも拒否されます。認証は ResoLoop の外で設定してください（SSH エージェント、資格情報ヘルパー）。導入処理が入力を求めることはありません。
+- `--ref` にはブランチ、タグ、`HEAD`、完全な ref 名、またはコミット SHA を指定できます。短い名前が複数の ref に一致して異なるコミットを指す場合、導入は `PLUGIN_SOURCE_INVALID` で失敗し、完全な ref 名の指定を求めます。リビジョンを正確に固定するには、完全なコミット SHA を使ってください。
+- 導入処理はフックを無効にしてリポジトリをステージングディレクトリへベアクローンし、解決したコミットのファイルを Git オブジェクトから書き出します。作業ツリーをチェックアウトすることも、パッケージのコードを実行することもありません。書き出すのは通常ファイル（モード 100644 または 100755）だけで、シンボリックリンク、サブモジュール、`.git` 要素を含むパスは拒否されます。
+- ResoLoop は ref の解決先となったコミットを記録します。その後、ブランチの更新に追従することはありません。
 - Git の操作はそれぞれ 120 秒で打ち切られます。
 
-どの導入元でも、導入処理は `.resoloop/plugins/` の下の staging ディレクトリで同じ手順を踏みます。コピーまたは書き出し、manifest の読み取りと検証、ResoLoop のバージョンの確認、名前の確認、`install.json` の書き込み、結果の検証を行い、最後に1回のリネームで公開します。失敗した導入が削除するのは、自分の staging ディレクトリだけです。すでにある導入物を変えることはありません。
+どの導入元でも、導入処理は `.resoloop/plugins/` 配下のステージングディレクトリで同じ手順を実行します。ファイルのコピーまたは書き出し、マニフェストの読み取りと検証、ResoLoop バージョンの確認、名前の確認、`install.json` の書き込み、結果の検証を行い、最後に1回のリネームで配置を確定します。導入に失敗した場合に削除されるのは、その処理自身のステージングディレクトリだけです。既存の導入内容を変更することはありません。
 
 ### 保存先
 
@@ -309,7 +309,7 @@ resoloop plugin install "file://$GITSRC" --ref main --project "$PROJECT" --json
     └── data/             （プラグインの永続的な作業ディレクトリ。検証しない）
 ```
 
-`install.json` には `schemaVersion`、`name`、`version`、`source`（`kind` は `directory` か `git`。ほかに `location` と `ref`）、`commit`、`installedAt`（UTC）、`resoloopVersion`、`files`（`package/` のすべてのファイルの SHA-256）があります。Git の導入元の `source.location` に、資格情報が入ることはありません。`plugins/.gitignore` がすでにあって内容が異なる場合、導入は `PLUGIN_IGNORE_CONFLICT` で止まり、そのファイルには触れません。
+`install.json` には `schemaVersion`、`name`、`version`、`source`（`kind` は `directory` または `git`、ほかに `location` と `ref`）、`commit`、`installedAt`（UTC）、`resoloopVersion`、`files`（`package/` 内の全ファイルの SHA-256）が記録されます。Git の導入元の `source.location` に資格情報が含まれることはありません。`plugins/.gitignore` がすでに存在し、内容が異なる場合、導入は `PLUGIN_IGNORE_CONFLICT` で停止し、既存のファイルには手を付けません。
 
 ### 一覧
 
@@ -317,13 +317,13 @@ resoloop plugin install "file://$GITSRC" --ref main --project "$PROJECT" --json
   resoloop plugin list [--project DIR] [--json]
 ```
 
-`plugin list` は、導入済みのすべてのプラグインを検証し、1行ずつ出力します。検証に失敗したプラグインも、問題とともに一覧に出ます。終了コードは 0 のままです。
+`plugin list` は導入済みのすべてのプラグインを検証し、1行ずつ出力します。検証に失敗したプラグインも問題内容とともに一覧に表示され、終了コードは 0 のままです。
 
 ```output
 hello  PROBLEM PLUGIN_MODIFIED: Package content differs from the install record.
 ```
 
-`--json` は `{"ok":true,"data":[{"name":"hello","ok":true,"version":"1.0.0"}]}` を出力します。壊れたプラグインは `"ok":false` になり、`code`、`message`、`suggestions` を持つ `problem` オブジェクトが付きます。何も導入されていないときのテキスト出力は `No plugins installed in <project>` です。`plugin list` は、コミットを表示しません（[導入元の確かめ方](#導入元の確かめ方)を参照）。
+`--json` を付けると `{"ok":true,"data":[{"name":"hello","ok":true,"version":"1.0.0"}]}` を出力します。壊れたプラグインは `"ok":false` となり、`code`、`message`、`suggestions` を持つ `problem` オブジェクトが付加されます。プラグインが何も導入されていない場合のテキスト出力は `No plugins installed in <project>` です。`plugin list` はコミットを表示しません（[導入元の確かめ方](#導入元の確かめ方)を参照）。
 
 ### 更新と削除
 
@@ -331,12 +331,12 @@ hello  PROBLEM PLUGIN_MODIFIED: Package content differs from the install record.
   resoloop plugin remove NAME --yes [--project DIR] [--json]   (also deletes the plugin's data/ directory)
 ```
 
-- **その場での更新はありません。** すでに導入済みの名前を導入すると、`PLUGIN_ALREADY_INSTALLED` で失敗します。更新するには、プラグインを削除してから導入し直してください。
-- **`plugin remove` は `<project>/.resoloop/plugins/<name>/` を、`data/` を含めて丸ごと削除します。** プラグインがそこに置いたもの（キャッシュ、仮想環境、保存した結果）はすべてなくなります。必要なものは先にコピーしてください。
+- **上書き更新には対応していません。** すでに導入済みの名前で導入しようとすると、`PLUGIN_ALREADY_INSTALLED` で失敗します。更新するには、プラグインを削除してから導入し直してください。
+- **`plugin remove` は `<project>/.resoloop/plugins/<name>/` を `data/` ごとすべて削除します。** プラグインがそこに保存したもの（キャッシュ、仮想環境、保存した結果）はすべて失われます。必要なものは事前にコピーしてください。
 - 削除する場合は `--yes` を指定します。省略するか `--yes=false` を指定すると、`CONFIRMATION_REQUIRED`（終了コード 6）を返し、プラグインとデータを保持します。
-- 記録かパッケージが壊れているプラグインも、削除できます。ただし、プラグインのディレクトリか `package` 自体がリンクの場合は、`plugin remove` が `PLUGIN_PATH_UNSAFE` で拒否するため、先にリンクを通常のディレクトリに置き換えてください。
-- `data/` の中のリンクはリンクとして削除されます。リンク先には触れません。
-- **配布済みのスキルは `.agents/skills/<skill>/` に残ります。** ResoLoop は、自分がコピーしたファイルを削除しません。`skills sync --json` は、それらを `plugins.retained` に並べます。
+- 記録やパッケージが壊れているプラグインでも削除できます。ただし、プラグインのディレクトリまたは `package` 自体がリンクになっている場合、`plugin remove` は `PLUGIN_PATH_UNSAFE` で削除を拒否するため、先にリンクを通常のディレクトリに置き換えてください。
+- `data/` 内のリンクはリンク自体のみが削除され、リンク先には手を付けません。
+- **配布済みのスキルは `.agents/skills/<skill>/` に残ります。** ResoLoop は一度コピーしたファイルを削除しません。`skills sync --json` では、それらが `plugins.retained` に一覧表示されます。
 
 ### プラグインのコマンドの実行
 
@@ -344,15 +344,15 @@ hello  PROBLEM PLUGIN_MODIFIED: Package content differs from the install record.
   resoloop [--project DIR] PLUGIN_COMMAND [ARGUMENTS...]   (arguments after the command name go to the plugin unchanged)
 ```
 
-- `plugin list` と `resoloop help` は、プラグインのコマンド名を表示しません。コマンド名は `<project>/.resoloop/plugins/<name>/package/resoloop-plugin.json` の `commands[].name` にあり、プラグイン自身のスキルやドキュメントにも載っていることがあります。
-- コマンド名より前に置けるのは `--project` だけです。それ以外で最初のトークンがコマンド名で、`--json`、`--`、空文字列、`--project=x` を含め、その後ろはすべて変更されずにプラグインへ渡ります。ResoLoop はプラグインのコマンドで JSON 出力に切り替えません。`--json` を提供するプラグインは自分で実装します。
-- 本体のコマンド名が常に優先されます。本体のコマンドでも、導入済みのプラグインが宣言したものでもない名前は、`UNKNOWN_COMMAND`（終了コード 2）で失敗します。
-- プラグインのコマンドは Resonite へ接続しません。
-- プログラムの stdout と stderr は変更されずに渡され、プログラムの終了コードが ResoLoop の終了コードになります。Linux では、シグナルで終了させられたプログラムの終了コードは、`128` にシグナル番号を足した値です。ResoLoop 自身のエラー（`CODE: message`）は stderr に出ます。
-- 期限より長く動いたコマンドは停止され、ResoLoop は `PLUGIN_COMMAND_TIMEOUT`（終了コード 8）で終了します。期限は manifest のコマンドの `timeoutSeconds` です。ない場合は `commandTimeoutSeconds` で、環境変数 `RESOLOOP_COMMAND_TIMEOUT_SECONDS`、プロジェクトの `.resoloop.json` の `commandTimeoutSeconds`、`~/.resoloop/config.json` の `commandTimeoutSeconds` の順に見て、どれも設定がなければ 900 秒です。コマンド名より後ろのオプションはプラグインのものなので、`--command-timeout` オプションは適用されません。
-- Ctrl+C、SIGTERM、SIGHUP、SIGQUIT は、コマンドのプロセスグループ（Linux）またはジョブ（Windows）を停止し、`PLUGIN_COMMAND_CANCELLED`（終了コード 7）で終わります。コマンドが終了したときにも同じグループまたはジョブを停止するため、コマンドがその中に残したプロセスも停止されます。グループを抜けたプロセスは停止されません。Linux では、`setsid` か `setpgid` を呼んだ子プロセスは生き残ります。これは後始末であり、隔離ではありません（[コマンド](#コマンド)の「プロセスツリー」の項目を参照）。
-- プロジェクトのプラグインは呼び出しのたびに検証されます。プロジェクトの導入済みのプラグインの**どれか1つ**が検証に失敗すると、そのプロジェクトの**すべての**プラグインのコマンド、`plugin install`（どのプラグインのものでも）、スキルの配布、プラグインのレシピの参照が、最初の問題のコードで実行を拒否されます（たとえば `PLUGIN_MODIFIED: Installed plugins failed verification.`、終了コード 6）。`plugin list`、`plugin remove`、`doctor` は引き続き動き、どのプラグインが壊れているかを示します（`doctor` では、失敗した `plugin:<plugin-name>` の項目として表示します）。壊れたプラグインは削除するか、導入し直してください。
-- プラグインのコマンドの実行中、ResoLoop はプロジェクトのプラグインのロックを保持します。同じプロジェクトでは、`plugin install`、`plugin list`、`plugin remove`、`init`、`skills sync`、`uix recipe list`、プラグインのレシピに対する `describe` と `export`、プラグインのレシピを使う宣言ファイルの検証、別のプラグインのコマンドが待たずにすぐ `PLUGIN_PROJECT_BUSY`（終了コード 7）で失敗します。`doctor` もプラグインの領域を読めませんが、失敗はしません。`[fail] plugins: PLUGIN_PROJECT_BUSY: …` の項目を1つ出力して、終了コード 0 で終わります（[doctor](#doctor) を参照）。
+- `plugin list` や `resoloop help` ではプラグインのコマンド名は表示されません。コマンド名は `<project>/.resoloop/plugins/<name>/package/resoloop-plugin.json` の `commands[].name` に定義されており、プラグイン自身のスキルやドキュメントに記載されていることもあります。
+- コマンド名より前に置けるのは `--project` だけです。それ以外の最初のトークンがコマンド名として解釈され、`--json`、`--`、空文字列、`--project=x` を含め、後ろの引数はすべて変更されずにプラグインへ渡されます。ResoLoop はプラグインコマンドに対して JSON 出力へ切り替える処理を行わないため、`--json` を提供するプラグインは自身で実装します。
+- 本体のコマンド名が常に優先されます。本体のコマンドにも、導入済みプラグインが宣言したコマンドにも該当しない名前は、`UNKNOWN_COMMAND`（終了コード 2）で失敗します。
+- プラグインコマンドは Resonite に接続しません。
+- プログラムの stdout と stderr はそのまま出力され、プログラムの終了コードが ResoLoop の終了コードになります。Linux では、シグナルによって終了したプログラムの終了コードは `128` にシグナル番号を加えた値になります。ResoLoop 自身のエラー（`CODE: message`）は stderr に出力されます。
+- 制限時間を超えて動作したコマンドは停止され、ResoLoop は `PLUGIN_COMMAND_TIMEOUT`（終了コード 8）で終了します。制限時間はマニフェストにあるコマンドの `timeoutSeconds` で決まります。未指定の場合は `commandTimeoutSeconds` が使われ、環境変数 `RESOLOOP_COMMAND_TIMEOUT_SECONDS`、プロジェクトの `.resoloop.json` の `commandTimeoutSeconds`、`~/.resoloop/config.json` の `commandTimeoutSeconds` の順に参照され、いずれも未設定であれば 900 秒になります。コマンド名より後ろのオプションはプラグイン側に渡されるため、`--command-timeout` オプションは適用されません。
+- Ctrl+C、SIGTERM、SIGHUP、SIGQUIT を受け取ると、コマンドのプロセスグループ（Linux）またはジョブ（Windows）を停止し、`PLUGIN_COMMAND_CANCELLED`（終了コード 7）で終了します。コマンド終了時にも同じグループまたはジョブを停止するため、コマンドがそこに残したプロセスも停止されます。ただし、グループを抜けたプロセスは停止されません。Linux では、`setsid` や `setpgid` を呼んだ子プロセスはそのまま残ります。これは後始末であり、隔離ではありません（[コマンド](#コマンド)の「プロセスツリー」の項目を参照）。
+- プロジェクトのプラグインは呼び出しのたびに検証されます。導入済みのプラグインの**どれか1つ**でも検証に失敗すると、そのプロジェクトでは**すべての**プラグインコマンド、あらゆるプラグインに対する `plugin install`、スキルの配布、プラグインレシピの参照が、最初に見つかった問題のエラーコードで拒否されます（たとえば `PLUGIN_MODIFIED: Installed plugins failed verification.`、終了コード 6）。一方、`plugin list`、`plugin remove`、`doctor` は引き続き動作し、どのプラグインが壊れているかを確認できます（`doctor` では失敗した `plugin:<plugin-name>` 項目として表示されます）。壊れたプラグインは削除するか、導入し直してください。
+- プラグインコマンドの実行中、ResoLoop はそのプロジェクトのプラグインロックを保持します。同じプロジェクトに対して、`plugin install`、`plugin list`、`plugin remove`、`init`、`skills sync`、`uix recipe list`、プラグインレシピに対する `describe` と `export`、プラグインレシピを使う宣言ファイルの検証、あるいは別のプラグインコマンドを実行すると、待機せず即座に `PLUGIN_PROJECT_BUSY`（終了コード 7）で失敗します。`doctor` もプラグイン領域を読めませんが、エラー終了はせず、`[fail] plugins: PLUGIN_PROJECT_BUSY: …` の項目を1つ出力して終了コード 0 で終了します（[doctor](#doctor) を参照）。
 
 ### スキル
 
@@ -362,30 +362,30 @@ hello  PROBLEM PLUGIN_MODIFIED: Package content differs from the install record.
   resoloop skills sync [DIRECTORY] (--check | --update) [--json]
 ```
 
-`init` と `skills sync` は検証済みのプラグインのスキルのディレクトリ（manifest の `skills[].path` の下のすべてのファイル）を、`<project>/.agents/skills/<skill>/` へコピーします。`.agents/skills/.resoloop-plugins.json` には、コピーしたファイルごとに、どのプラグインのものかと SHA-256 が記録されます。各ファイルの状態は次のとおりです。
+`init` と `skills sync` は、検証済みプラグインのスキルディレクトリ（マニフェストの `skills[].path` 配下の全ファイル）を `<project>/.agents/skills/<skill>/` にコピーします。`.agents/skills/.resoloop-plugins.json` には、コピーしたファイルごとに所有元のプラグイン名と SHA-256 が記録されます。各ファイルの状態は次のとおりです。
 
 | 状態 | 意味 | `--update`（と `init`）での扱い |
 | --- | --- | --- |
-| `missing` | ファイルがまだありません。 | 作成されます。 |
-| `current` | ファイルが、パッケージのファイルと記録の両方に等しい状態です。 | 何もしません。 |
-| `update-available` | パッケージが変わり、利用者側のコピーは、ResoLoop が配布した内容のままです。 | `skills sync --update` が上書きします。`init` は既存のファイルを上書きしないため、競合として報告します。 |
-| `record-update-required` | ファイルはパッケージのファイルと等しいが、記録がないか、記録が異なります。 | 記録が書き直されます。 |
-| `modified-conflict` | 配布されたあとに、利用者がファイルを編集しました。 | 拒否されます。 |
-| `untracked-conflict` | 同じ名前の別のファイルがあり、配布されたものではありません。 | 拒否されます。 |
-| `owner-conflict` | 記録では、別のプラグインがそのファイルを所有しています。 | 拒否されます。 |
-| `unsafe-path-conflict` | 配布先がリンクか特殊ファイルであるか、ファイルまたはディレクトリが邪魔をする場所にあります。 | 拒否されます。 |
+| `missing` | ファイルがまだ存在しません。 | 作成されます。 |
+| `current` | ファイルがパッケージ内のファイルと記録の両方に一致しています。 | 何もしません。 |
+| `update-available` | パッケージ側が変更されており、利用者側のコピーは ResoLoop が配布した内容のままです。 | `skills sync --update` が上書きします。`init` は既存のファイルを上書きしないため、競合として報告します。 |
+| `record-update-required` | ファイルはパッケージ内のファイルと一致していますが、記録がないか、記録の内容が異なります。 | 記録が書き直されます。 |
+| `modified-conflict` | 配布後に利用者がファイルを編集しました。 | 拒否されます。 |
+| `untracked-conflict` | 同じ名前の別のファイルが存在し、ResoLoop によって配布されたものではありません。 | 拒否されます。 |
+| `owner-conflict` | 記録上、別のプラグインがそのファイルを所有しています。 | 拒否されます。 |
+| `unsafe-path-conflict` | 配布先がリンクや特殊ファイルであるか、別のファイルやディレクトリが経路を妨げています。 | 拒否されます。 |
 
-どの競合もファイルを書き込む前に `skills sync` を `SKILL_SYNC_CONFLICT` で止め（`init` なら `INIT_FILE_EXISTS`）、何も書き込みません。ResoLoop が、利用者の編集したスキルを上書きすることはありません。記録の項目が削除されることもありません。削除されたプラグインのファイルや、もう宣言されなくなったファイルは `plugins.retained` に報告され、そのまま残ります。
+いずれかの競合が検出された場合、ファイルを書き込む前に `skills sync` は `SKILL_SYNC_CONFLICT` で停止し（`init` の場合は `INIT_FILE_EXISTS`）、何も書き込みません。ResoLoop が利用者の編集したスキルを上書きすることはありません。また、記録のエントリが削除されることもありません。削除されたプラグインのファイルや宣言されなくなったファイルは `plugins.retained` に報告され、そのまま残ります。
 
-プラグインの結果は `init` と `skills sync` のテキスト出力には出ません。`--json` を使ってください。コマンドが成功したときは、`data.plugins` を読みます。`mode`、`synchronized`、`updated`、`files`（配布したファイルごとに1項目。`plugin`、`skill`、`path`、`status` とハッシュを持ちます）、`retained` があります。プロジェクトにプラグインのスキルも記録もないときは、`data.plugins` はありません。
+プラグインの結果は `init` と `skills sync` のテキスト出力には表示されません。確認するには `--json` を使ってください。コマンドが成功したときは `data.plugins` を参照します。ここには `mode`、`synchronized`、`updated`、`files`（配布ファイルごとに1エントリあり、`plugin`、`skill`、`path`、`status` およびハッシュを含みます）、`retained` が入ります。プロジェクトにプラグインのスキルも記録も存在しない場合、`data.plugins` は出力されません。
 
-`skills sync --check` が `SKILL_SYNC_REQUIRED` で失敗したときは、stdout に何も出力されないため、`data.plugins` はありません。同じオブジェクトは **stderr** のエラーの `error.context.report.plugins` にあります。
+`skills sync --check` が `SKILL_SYNC_REQUIRED` で失敗した場合は、stdout に何も出力されないため `data.plugins` は存在しません。同じオブジェクトが **stderr** に出力されるエラーの `error.context.report.plugins` に入ります。
 
 ```bash
 resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.context.report.plugins
 ```
 
-`SKILL_SYNC_REQUIRED` のメッセージ（`Bundled skills or their lock need synchronization.`）は、同梱スキルを前提に書かれています。クイックスタートの手順 6 のように、プラグインのスキルだけが同期待ちのときも、同じメッセージが出ます。どのファイルが同期待ちかは、`--json` の出力（stderr）の `error.context.report.plugins` で確かめてください。
+`SKILL_SYNC_REQUIRED` のメッセージ（`Bundled skills or their lock need synchronization.`）は同梱スキルを想定した文面になっています。クイックスタートの手順 6 のようにプラグインのスキルだけが同期待ちの場合でも、同じメッセージが出力されます。どのファイルが同期待ちかは、`--json` 出力（stderr）の `error.context.report.plugins` で確認してください。
 
 ### UIX レシピ
 
@@ -395,8 +395,8 @@ resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.co
   resoloop uix recipe export NAME --output NEW_FILE.json [--project DIR] (offline structural prototypes; no visual defaults)
 ```
 
-- プラグインのレシピの名前は `<plugin-name>:<recipe-name>` です。`uix recipe list` は、本体のレシピに続けてプラグインのレシピを表示します。`:` のない名前は常に本体のレシピです。
-- `describe` は、`name`、`prototype`、`purpose`、`parameters`、`ports`、`requirements` を出力します。`export` は、レシピの prototypes を**新しい**ファイルへ書き出し（既存のファイルを上書きすることはありません）、`name`、`output`、`prototype` を出力します。
+- プラグインレシピの名前は `<plugin-name>:<recipe-name>` です。`uix recipe list` は本体のレシピに続けてプラグインレシピを表示します。`:` を含まない名前は常に本体のレシピです。
+- `describe` は `name`、`prototype`、`purpose`、`parameters`、`ports`、`requirements` を出力します。`export` はレシピのプロトタイプを**新しい**ファイルに書き出し（既存のファイルを上書きすることはありません）、`name`、`output`、`prototype` を出力します。
 
   ```bash
   resoloop uix recipe export hello:hello-card --output "$PROJECT/content/recipes/hello-card.json" --project "$PROJECT"
@@ -410,7 +410,7 @@ resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.co
   }
   ```
 
-- 宣言ファイルでは `$recipe` と `$with` を使って、レシピを直接使えます。
+- 宣言ファイルでは、`$recipe` と `$with` を使ってレシピを直接利用できます。
 
   ```json
   {
@@ -423,7 +423,7 @@ resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.co
   }
   ```
 
-  プロジェクトの中に（たとえば `content/hello.json` として）保存し、オフラインで確かめます。
+  プロジェクト内に（たとえば `content/hello.json` として）保存し、オフラインで検証します。
 
   ```bash
   resoloop validate "$PROJECT/content/hello.json"
@@ -441,9 +441,9 @@ resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.co
   }
   ```
 
-  `validate --strict` は ResoniteLink の接続も必要とします（URL がないと、`RESONITE_LINK_URL_MISSING`、終了コード 3 で失敗します）。
-- `$with` には、レシピが宣言したパラメーターを、過不足なく入れる必要があります（足りないものや未知のものは `APPLY_RECIPE_PARAMETERS`）。`$with.key` に使えるのは、ASCII の英字、数字、`-`、`_` だけです（`APPLY_RECIPE_KEY_INVALID`）。インスタンスの Slot と Component のキーには接頭辞 `uix-plugin--<plugin-name>--<recipe-name>--` が付くため、上の `greeting` は `uix-plugin--hello--hello-card--greeting` になります。`$recipe` は `$prototype` や `$instance` と組み合わせられません。`$recipe` の隣に書いたほかのフィールドはレシピのものを上書きします。
-- 未知の名前は `UIX_RECIPE_NOT_FOUND`（終了コード 5）で失敗します。導入されていないプラグインのレシピは `PLUGIN_NOT_INSTALLED`（終了コード 5）で失敗しますが、プロジェクトが見つかったときだけです。プロジェクトの外で `--project` がなければ、`uix recipe` は本体のレシピだけを知っているため、`uix recipe describe hello:hello-card` は `UIX_RECIPE_NOT_FOUND`（`next: Run resoloop uix recipe list --json.`）になります。プロジェクトの中で実行するか、`--project` を渡してください。`.resoloop.json` のない `--project` を渡すと、`PLUGIN_PROJECT_NOT_FOUND` で失敗します。
+  `validate --strict` には ResoniteLink への接続も必要です（URL が未設定だと `RESONITE_LINK_URL_MISSING`、終了コード 3 で失敗します）。
+- `$with` には、レシピが宣言したパラメーターを過不足なく指定する必要があります（不足や未知のパラメーターがあると `APPLY_RECIPE_PARAMETERS` になります）。`$with.key` に使えるのは ASCII の英字、数字、`-`、`_` だけです（`APPLY_RECIPE_KEY_INVALID`）。インスタンスの Slot と Component のキーには接頭辞 `uix-plugin--<plugin-name>--<recipe-name>--` が付くため、上の例の `greeting` は `uix-plugin--hello--hello-card--greeting` になります。`$recipe` は `$prototype` や `$instance` と併用できません。`$recipe` と同じオブジェクトに記述したほかのフィールドは、レシピ側の定義を上書きします。
+- 未知のレシピ名は `UIX_RECIPE_NOT_FOUND`（終了コード 5）で失敗します。未導入プラグインのレシピを指定した場合は `PLUGIN_NOT_INSTALLED`（終了コード 5）で失敗しますが、これはプロジェクトが見つかった場合に限られます。プロジェクト外で `--project` を指定せずに実行すると、`uix recipe` は本体のレシピだけを認識するため、`uix recipe describe hello:hello-card` は `UIX_RECIPE_NOT_FOUND`（`next: Run resoloop uix recipe list --json.`）になります。プロジェクト内で実行するか、`--project` を指定してください。`.resoloop.json` がないディレクトリを `--project` に指定した場合は `PLUGIN_PROJECT_NOT_FOUND` で失敗します。
 
 ### doctor
 
@@ -451,10 +451,10 @@ resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.co
   resoloop doctor [--url ws://localhost:PORT] [--project DIR] [--library-path DIR] [--json]
 ```
 
-- `doctor` がプラグインの tools を検査するのは、実行したときだけです。ほかの操作が tools の検査を走らせることはなく、doctor が何かを導入したり修復したりすることもありません。
-- `doctor --project DIR` は、接続とツールの診断に指定先のプロジェクト設定を使います。CLI 引数と環境変数の優先順位は通常どおりです。パッケージの検証から最後のプラグインツールの検査が終わるまで、そのプロジェクトのプラグインのロックを保持します。
-- プラグインの manifest にある各 tool について、`executable` を絶対パスの `PATH` の項目から探し、`versionArgs` が空でなければ、その引数でプロジェクトのディレクトリの中で実行します（制限時間 30 秒、出力の上限 64 KiB）。検証に失敗したプラグインは、問題のコードを付けた、失敗した `plugin:<plugin-name>` の項目1つとして表れます。
-- **doctor はプラグインの領域の問題を項目として報告します。失敗はしません。** doctor がプロジェクトのプラグインをまったく読めないときは、エラーコードとメッセージを付けた必須の項目 `plugins`（プラグイン名なし）を1つ追加し、終了コードは 0 のままです。必須の項目なので、`ready` は false になります。原因はプラグインの領域を読むときのエラーです。プロジェクトの別の操作（たとえば実行中のプラグインのコマンド）がプラグインのロックを保持している間の `PLUGIN_PROJECT_BUSY`、プロジェクトでないディレクトリを `--project DIR` で明示したときの `PLUGIN_PROJECT_NOT_FOUND`、そして `PLUGIN_PATH_UNSAFE` です。たとえば、同じプロジェクトのプラグインのコマンドの実行中は、次のようになります。
+- `doctor` がプラグインのツールを検査するのは、`doctor` を実行したときだけです。ほかの操作がツール検査を実行することはなく、doctor が何かを導入したり修復したりすることもありません。
+- `doctor --project DIR` は、接続とツールの診断に指定したプロジェクトの設定を使います。CLI 引数と環境変数の優先順位は通常どおりです。パッケージの検証から最後のプラグインツールの検査が終わるまで、そのプロジェクトのプラグインロックを保持します。
+- プラグインのマニフェストに宣言された各ツールについて、`executable` を `PATH` の絶対パスエントリから探し、`versionArgs` が空でなければその引数を付けてプロジェクトディレクトリ内で実行します（制限時間 30 秒、出力上限 64 KiB）。検証に失敗したプラグインは、問題のエラーコードが付いた失敗項目 `plugin:<plugin-name>` 1件として表示されます。
+- **doctor はプラグイン領域の問題をチェック項目として報告し、コマンド自体はエラー終了しません。** doctor がプロジェクトのプラグインをまったく読み込めない場合、エラーコードとメッセージを付けた必須項目 `plugins`（プラグイン名なし）を1つ追加し、終了コードは 0 のままになります。必須項目が失敗するため、`ready` は false になります。これに該当するのはプラグイン領域の読み取り時に起きるエラーで、同じプロジェクトの別操作（たとえば実行中のプラグインコマンド）がプラグインロックを保持している間の `PLUGIN_PROJECT_BUSY`、プロジェクトではないディレクトリを `--project DIR` で明示したときの `PLUGIN_PROJECT_NOT_FOUND`、および `PLUGIN_PATH_UNSAFE` です。たとえば、同じプロジェクトのプラグインコマンドが実行中の場合は次のようになります。
 
   ```output
   …
@@ -462,17 +462,17 @@ resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.co
   not ready: resolve required checks above
   ```
 
-  `--project` がなく、カレントディレクトリから上へ向かってもプロジェクトが見つからないときは、doctor はプラグインの項目をまったく追加しません。これらを検出するために、0 以外の終了コードをあてにしないでください。
-- 各 tool の項目は `plugin:<plugin-name>:<tool-name>` という名前です。
+  `--project` の指定がなく、カレントディレクトリから親ディレクトリ方向へ探索してもプロジェクトが見つからない場合、doctor はプラグインの項目を一切追加しません。これらの状態を検出するために、0 以外の終了コードをあてにしないでください。
+- 各ツールの項目は `plugin:<plugin-name>:<tool-name>` という名前になります。
 
   | 状態 | 条件 |
   | --- | --- |
-  | `pass` | tool が見つかり、バージョンのコマンドが終了コード 0 で終わりました。メッセージは `<path> <first line of output>` です（`<first line of output>` は stdout の最初の行で、stdout が空なら stderr の最初の行）。`versionArgs` が空のとき、またはバージョンのコマンドが何も出力しなかったときは、`<path>` だけです。 |
-  | `fail` | tool が `required`（既定）で、見つからない、0 以外で終了した、または時間内に終わりませんでした。 |
-  | `warning` | 同じ問題が、`"required": false` と宣言された tool で起きました。 |
+  | `pass` | ツールが見つかり、バージョン確認コマンドが終了コード 0 で終了した場合。メッセージは `<path> <first line of output>` です（`<first line of output>` は stdout の最初の行、stdout が空の場合は stderr の最初の行）。`versionArgs` が空のとき、またはバージョン確認コマンドが何も出力しなかったときは `<path>` のみになります。 |
+  | `fail` | ツールが `required`（既定）であり、見つからない、0 以外で終了した、または時間内に完了しなかった場合。 |
+  | `warning` | `"required": false` と宣言されたツールで、上記と同じ問題が起きた場合。 |
 
-  `next:` の行は tool の `hint` です。`hint` がない場合は `Install <executable> and make it available on PATH.` です。
-- `--json` は、各項目を `{"name","status","required","message"}`（`suggestion` があるときはそれも）の形で出力します。例のプラグインでは次のようになります。
+  `next:` の行にはツールの `hint` が表示されます。`hint` が未指定の場合は `Install <executable> and make it available on PATH.` になります。
+- `--json` を付けると、各項目が `{"name","status","required","message"}`（`suggestion` がある場合はそれも含む）の形式で出力されます。例のプラグインでは次のようになります。
 
   ```bash
   resoloop doctor --project "$PROJECT" --json | jq -c '.data.checks[] | select(.name == "plugin:hello:uv")'
@@ -481,8 +481,8 @@ resoloop skills sync "$PROJECT" --check --json 2>&1 >/dev/null | jq -c .error.co
   ```output
   {"name":"plugin:hello:uv","status":"pass","required":true,"message":"<uv-path> <uv-version-line>"}
   ```
-- **読み方は次のとおりです。** `ready` が true になるのは、本体の項目を含め、必須の項目がすべて pass のときだけです。doctor は `ready` が false でも終了コード 0 で終わるため、終了コードだけでは成功の目印になりません。プラグインの tools はそれ自身の `plugin:*` の項目で判断してください。ResoniteLink の URL がないといった本体の項目の失敗は `ready` を false にしますが、プラグインの tools については何も示しません。`warning` が `ready` を変えることはありません。
-- tool が不足している場合は、次のようになります。例の `tools` に1項目を足した一時的なコピーを、スクラッチのプロジェクト（`$SCRATCH`。`resoloop init` で作り、`hello` を導入していないもの）へ導入します。足した項目は例の一部ではありません。
+- **結果の読み方。** `ready` が true になるのは、本体の項目を含め、必須の項目がすべて成功（`pass`）したときだけです。doctor は `ready` が false でも終了コード 0 で終了するため、終了コードだけでは成否を判断できません。プラグインのツールについては、それぞれの `plugin:*` 項目で判断してください。ResoniteLink の URL が未設定であるなど本体の項目が失敗すると `ready` は false になりますが、それ自体はプラグインのツールの状態を示すものではありません。また、`warning` が `ready` の結果を変えることはありません。
+- ツールが不足している場合は次のようになります。例の `tools` に1項目を追加した一時コピーを作成し、テスト用のプロジェクト（`$SCRATCH`。`resoloop init` で作成し、`hello` をまだ導入していないもの）へ導入します。追加した項目は元の例の一部ではありません。
 
   ```bash
   MISSING="$(mktemp -d)/hello"
@@ -517,19 +517,19 @@ hello/
 └── recipes/hello-card.json
 ```
 
-Git の導入元では、リポジトリのルートがパッケージのルートになるため、`resoloop-plugin.json` はリポジトリのルートになければなりません。選んだコミットのツリーにあるものはすべて、パッケージの一部になります。
+Git を導入元とする場合、リポジトリのルートがパッケージのルートになるため、`resoloop-plugin.json` はリポジトリのルートに配置しなければなりません。選択したコミットのツリーに含まれるファイルはすべてパッケージの一部になります。
 
 ### manifest
 
-`resoloop-plugin.json` は、256 KiB 以下の UTF-8 の JSON です。未知のプロパティと重複したプロパティは、エラーです。検証はすべての問題を集め、まとめて `PLUGIN_MANIFEST_INVALID` で報告します。エラーの `context.errors` に、`$.commands[0].program: Required property.` のような項目が入ります（見るには `--json` を使います）。
+`resoloop-plugin.json` は 256 KiB 以下の UTF-8 JSON ファイルです。未知のプロパティや重複したプロパティはエラーになります。検証処理はすべての問題を収集し、まとめて `PLUGIN_MANIFEST_INVALID` として報告します。エラーの `context.errors` に、`$.commands[0].program: Required property.` のような項目が入ります（確認するには `--json` を使います）。
 
-最上位の欄は次のとおりです。
+最上位のフィールドは次のとおりです。
 
-| 欄 | 型 | 必須 | 規則 |
+| フィールド | 型 | 必須 | 規則 |
 | --- | --- | --- | --- |
-| `schemaVersion` | 整数 | はい | `1` でなければなりません。ほかの値は `PLUGIN_SCHEMA_UNSUPPORTED` です。 |
+| `schemaVersion` | 整数 | はい | `1` でなければなりません。ほかの値は `PLUGIN_SCHEMA_UNSUPPORTED` になります。 |
 | `name` | 文字列 | はい | [名前](#名前)。 |
-| `version` | 文字列 | はい | SemVer 2.0 のバージョン。 |
+| `version` | 文字列 | はい | SemVer 2.0 形式のバージョン。 |
 | `resoloop` | オブジェクト | はい | [対応する ResoLoop のバージョン](#対応する-resoloop-のバージョン)を参照。 |
 | `description` | 文字列 | いいえ | 1〜500 文字。 |
 | `commands` | 配列 | いいえ | 50 項目まで。 |
@@ -537,52 +537,52 @@ Git の導入元では、リポジトリのルートがパッケージのルー�
 | `recipes` | 配列 | いいえ | 50 項目まで。 |
 | `tools` | 配列 | いいえ | 20 項目まで。 |
 
-`commands[]` の欄は次のとおりです。
+`commands[]` のフィールドは次のとおりです。
 
-| 欄 | 型 | 必須 | 規則 |
+| フィールド | 型 | 必須 | 規則 |
 | --- | --- | --- | --- |
-| `name` | 文字列 | はい | [名前](#名前)。導入済みのすべてのプラグインの間で一意です。 |
+| `name` | 文字列 | はい | [名前](#名前)。導入済みのすべてのプラグインの間で一意である必要があります。 |
 | `description` | 文字列 | はい | 1〜500 文字。 |
-| `program` | 文字列 | はい | 裸のコマンド名（`[A-Za-z0-9._+-]+`。絶対パスの `PATH` の項目から探します）か、`./path/in/the/package` のどちらか。 |
-| `args` | 文字列の配列 | いいえ | 利用者の引数の前に渡されます。`${pluginRoot}` と `${pluginData}` は置き換えられます。それ以外の `${...}` や、閉じていない `${` は無効です。 |
-| `timeoutSeconds` | 整数 | いいえ | 1〜86400。ない場合の期限は `commandTimeoutSeconds`（既定 900）です。 |
+| `program` | 文字列 | はい | パス区切りを含まないコマンド名（`[A-Za-z0-9._+-]+`。`PATH` の絶対パスエントリから探索します）または `./path/in/the/package`。 |
+| `args` | 文字列の配列 | いいえ | 利用者の引数の前に渡されます。`${pluginRoot}` と `${pluginData}` は置換されます。それ以外の `${...}` や、閉じていない `${` は無効です。 |
+| `timeoutSeconds` | 整数 | いいえ | 1〜86400。未指定の場合の制限時間は `commandTimeoutSeconds`（既定 900）です。 |
 
-`skills[]` には、`name`（名前。必須）と `path`（必須）があります。`path` は、`SKILL.md` を含む、パッケージからの相対ディレクトリです。
+`skills[]` には `name`（名前、必須）と `path`（必須）があります。`path` は `SKILL.md` を含むパッケージ内の相対ディレクトリです。
 
-`recipes[]` の欄は次のとおりです。
+`recipes[]` のフィールドは次のとおりです。
 
-| 欄 | 型 | 必須 | 規則 |
+| フィールド | 型 | 必須 | 規則 |
 | --- | --- | --- | --- |
 | `name` | 文字列 | はい | [名前](#名前)。 |
-| `path` | 文字列 | はい | パッケージからの相対の JSON ファイル。最上位に `prototypes` オブジェクトを持ちます。 |
-| `prototype` | 文字列 | はい | 1〜100 文字。`prototypes` の中のオブジェクトでなければなりません。 |
+| `path` | 文字列 | はい | パッケージからの相対パスで指定する JSON ファイル。最上位に `prototypes` オブジェクトを持ちます。 |
+| `prototype` | 文字列 | はい | 1〜100 文字。`prototypes` 内のオブジェクトでなければなりません。 |
 | `purpose` | 文字列 | はい | 1〜500 文字。 |
-| `parameters` | 文字列を値とするオブジェクト | はい | パラメーター名から説明への対応。`key` を含める必要があります。 |
-| `ports` | 文字列を値とするオブジェクト | いいえ | ポート名から説明への対応。 |
+| `parameters` | 文字列を値とするオブジェクト | はい | パラメーター名と説明の対応。`key` を含める必要があります。 |
+| `ports` | 文字列を値とするオブジェクト | いいえ | ポート名と説明の対応。 |
 | `requirements` | 文字列の配列 | いいえ | 利用者への注意書き。 |
 
-`tools[]` の欄は次のとおりです。
+`tools[]` のフィールドは次のとおりです。
 
-| 欄 | 型 | 必須 | 規則 |
+| フィールド | 型 | 必須 | 規則 |
 | --- | --- | --- | --- |
 | `name` | 文字列 | はい | [名前](#名前)。 |
-| `executable` | 文字列 | はい | 区切り文字のないコマンド名（`[A-Za-z0-9._+-]+`）。 |
-| `versionArgs` | 文字列の配列 | いいえ | tool にバージョンを出力させる引数。空または省略の場合、doctor は tool が存在するかだけを確かめます。 |
+| `executable` | 文字列 | はい | 区切り文字を含まないコマンド名（`[A-Za-z0-9._+-]+`）。 |
+| `versionArgs` | 文字列の配列 | いいえ | ツールにバージョンを出力させる引数。空または省略した場合、doctor はツールが存在するかだけを確認します。 |
 | `required` | 真偽値 | いいえ | 既定は `true`。 |
 | `hint` | 文字列 | いいえ | 1〜500 文字。検査が失敗したときに `next:` として表示されます。 |
 
 #### 名前
 
-プラグイン、コマンド、スキル、レシピ、tool の名前は、同じ規則に従います。2〜40 文字で、小文字で始まり、そのあとは小文字と数字を使い、部分の区切りは単独のハイフンです（`[a-z][a-z0-9]*(-[a-z0-9]+)*`）。名前はそれぞれの配列の中で、大文字と小文字を区別せずに一意でなければなりません。次のものは `PLUGIN_NAME_CONFLICT` で拒否されます。
+プラグイン、コマンド、スキル、レシピ、ツールの名前には共通の規則が適用されます。2〜40 文字で、英小文字から始まり、以降は英小文字と数字を使い、各部分の区切りには単独のハイフンを使います（`[a-z][a-z0-9]*(-[a-z0-9]+)*`）。名前はそれぞれの配列内で、大文字・小文字を区別せずに一意でなければなりません。次の場合は `PLUGIN_NAME_CONFLICT` で拒否されます。
 
-- 本体のコマンド名または同梱スキルの名前と等しいプラグイン名
-- 本体のコマンド名、または導入済みの別のプラグインのコマンドと等しいコマンド名（本体のコマンド名には、`apply`、`doctor`、`init`、`plugin`、`skills`、`uix`、`validate` と、`resoloop help` に出るそのほかの名前があります）
-- `resonite-` で始まる、同梱スキルの名前と等しい、または導入済みの別のプラグインのスキルと等しいスキル名
-- 本体のレシピ（`button`、`boolean-state`、`scroll-content`、`value-state`、`text-input`、`toggle`、`choice`、`slider`）と等しいレシピ名。プラグインのレシピは、それ以外ではプラグイン名で名前空間が分けられます。
+- 本体のコマンド名または同梱スキル名と一致するプラグイン名
+- 本体のコマンド名、または導入済みの別プラグインのコマンド名と一致するコマンド名（本体のコマンド名には `apply`、`doctor`、`init`、`plugin`、`skills`、`uix`、`validate` や `resoloop help` に表示されるその他の名前が含まれます）
+- `resonite-` で始まるスキル名、同梱スキル名と一致するスキル名、または導入済みの別プラグインのスキル名と一致するスキル名
+- 本体のレシピ（`button`、`boolean-state`、`scroll-content`、`value-state`、`text-input`、`toggle`、`choice`、`slider`）と一致するレシピ名。それ以外のプラグインレシピは、プラグイン名で名前空間が分けられます。
 
 #### パス
 
-パッケージ内の相対パス（manifest の中のものと、パッケージのすべてのファイル）は、すべて移植可能でなければなりません。区切りは `/` です。空の部分、`.`、`..` の部分は使えません。`.` か空白で終わる部分も使えません。`\ : < > " | ? *` と制御文字も使えません。Windows のデバイス名（`CON`、`PRN`、`AUX`、`NUL`、`CONIN$`、`CONOUT$`、`COM1` から `COM9`、`LPT1` から `LPT9`）も使えません。大文字と小文字だけが異なる2つのパスも使えません。パッケージにはリンクや特殊ファイル（FIFO、ソケット、デバイス）を含めてはいけません。パッケージは最大 10,000 ファイル、合計 200 MiB です。
+パッケージ内の相対パス（マニフェスト内のパスおよびパッケージ内の全ファイル）は、すべてプラットフォーム間で移植可能な形式でなければなりません。区切り文字は `/` を使用します。空の要素、`.`、`..`、および `.` や空白で終わる要素は使えません。`\ : < > " | ? *` や制御文字、Windows のデバイス名（`CON`、`PRN`、`AUX`、`NUL`、`CONIN$`、`CONOUT$`、`COM1` から `COM9`、`LPT1` から `LPT9`）も使用できません。大文字・小文字だけが異なる2つのパスを混在させることもできません。パッケージにはリンクや特殊ファイル（FIFO、ソケット、デバイス）を含めてはいけません。パッケージの上限は最大 10,000 ファイル、合計 200 MiB です。
 
 #### 対応する ResoLoop のバージョン
 
@@ -590,30 +590,30 @@ Git の導入元では、リポジトリのルートがパッケージのルー�
 "resoloop": { "minVersion": "0.2.0" }
 ```
 
-`minVersion` は必須です。`maxVersionExclusive` は任意で、`minVersion` より大きくなければなりません。それより新しいバージョンがプラグインを壊すと分かっているとき以外は、書かないでください。この上限はその値を含みません。上限が実行中の ResoLoop のバージョンと等しいと、そのバージョン自身が除外されるため、上限が現在のバージョンであるプラグインは、そのバージョンの ResoLoop に導入できません。バージョンは SemVer 2.0 のバージョンとして比較します（`0.2.0-beta.1` は `0.2.0` より低く、`+` の後のビルドメタデータは、順序の比較では無視されます）。確認は導入時と、プラグインを検証するたびに行うため、ResoLoop のバージョンが範囲を外れたプラグインは動かなくなります（`PLUGIN_INCOMPATIBLE_VERSION`）。
+`minVersion` は必須です。`maxVersionExclusive` は任意で、`minVersion` より大きい値を指定しなければなりません。将来のバージョンでプラグインが動かなくなることが分かっている場合以外は、指定しないでください。この上限は指定した値自体を含みません。上限が実行中の ResoLoop のバージョンと一致するとそのバージョン自体が除外されるため、現在のバージョンを上限に指定したプラグインは導入できません。バージョンは SemVer 2.0 に従って比較されます（`0.2.0-beta.1` は `0.2.0` より古く、`+` 以降のビルドメタデータは順序の比較では無視されます）。この確認は導入時とプラグインの検証のたびに行われるため、ResoLoop のバージョンが対象範囲を外れるとプラグインは動作しなくなります（`PLUGIN_INCOMPATIBLE_VERSION`）。
 
 ### コマンド
 
 ResoLoop はコマンドを次のように起動します。
 
-- **シェルを使いません。** プログラムは直接起動されます。裸の名前の `program` は `PATH` の絶対パスの項目から探します（相対パスの項目と空の項目は読み飛ばします）。`./path` のプログラムは `package/` の中の通常のファイルで、Linux では実行ビットが必要です（Git ではモード 100755。ローカルのコピーはモードを保ちます）。Windows では `.exe` のファイルだけが起動されるため、スクリプトはインタープリターを `PATH` から呼び、スクリプトを `${pluginRoot}` で渡してください。
-- **引数は次のように作られます。** `args` の `${pluginRoot}`（`package/` の絶対パス）と `${pluginData}`（`data/` の絶対パス）を1回の処理で置き換えたあとに、利用者の引数が入力したとおりに追加されます。
+- **シェルを経由しません。** プログラムは直接起動されます。パス区切りを含まないコマンド名の `program` は、`PATH` の絶対パスエントリから探索されます（相対パスや空のエントリはスキップされます）。`./path` 形式のプログラムは `package/` 内の通常ファイルでなければならず、Linux では実行権限ビットが必要です（Git ではモード 100755。ローカルコピーでは元のモードが維持されます）。Windows では `.exe` ファイルのみが起動されるため、スクリプトを実行したい場合は `PATH` 上のインタープリターを呼び出し、スクリプトのパスを `${pluginRoot}` 経由で渡してください。
+- **引数の組み立て。** `args` 内の `${pluginRoot}`（`package/` の絶対パス）と `${pluginData}`（`data/` の絶対パス）を1パスで置換したあと、利用者の引数が入力されたそのままの形で後ろに追加されます。
 - **作業ディレクトリはプロジェクトのルートです。**
-- **環境は次のとおりです。** 継承した環境から `RESOLOOP_PLUGIN_*` 変数をすべて除き、次を加えます。
+- **環境変数。** 継承した環境変数から `RESOLOOP_PLUGIN_*` 変数をすべて除き、次を追加します。
 
   | 変数 | 値 |
   | --- | --- |
   | `RESOLOOP_PLUGIN_NAME` | プラグインの名前。 |
   | `RESOLOOP_PLUGIN_COMMAND` | コマンドの名前。 |
   | `RESOLOOP_PLUGIN_ROOT` | `package/` の絶対パス。読み取り専用として扱ってください。 |
-  | `RESOLOOP_PLUGIN_DATA` | `data/` の絶対パス。書き込めて、呼び出しをまたいで残り、`plugin remove` で削除されます。 |
+  | `RESOLOOP_PLUGIN_DATA` | `data/` の絶対パス。書き込み可能で呼び出しをまたいで保持され、`plugin remove` で削除されます。 |
   | `RESOLOOP_PLUGIN_PROJECT_ROOT` | プロジェクトのルート（作業ディレクトリと同じ）。 |
-  | `RESOLOOP_PLUGIN_HOST_ARGV` | 文字列の JSON 配列。この ResoLoop を起動した argv で、プラグインが ResoLoop を呼び戻せるようにします。ResoLoop の起動のしかたによって変わります。 |
+  | `RESOLOOP_PLUGIN_HOST_ARGV` | 文字列の JSON 配列。この ResoLoop を起動したときの argv で、プラグインから ResoLoop を呼び戻すために使います。値は ResoLoop の起動方法によって変わります。 |
   | `RESOLOOP_PLUGIN_HOST_VERSION` | 実行中の ResoLoop のバージョン（たとえば `0.2.0`）。 |
   | `PYTHONPYCACHEPREFIX` | `<data>/.cache/python` |
   | `UV_PROJECT_ENVIRONMENT` | `<data>/.venv` |
-- **ストリームと終了コードは次のように扱われます。** stdout と stderr は利用者へ直接届きます。stdin はリダイレクトされていればそのまま渡され、端末なら空の入力になります。終了コードは変更されずに返ります。キャンセルされたコマンドや、期限を超えたコマンドが成功として扱われることはありません。停止される間にプログラムが 0 で終了しても、ResoLoop は `PLUGIN_COMMAND_CANCELLED` または `PLUGIN_COMMAND_TIMEOUT` を報告します。
-- **`--json` は作者が実装します。** ResoLoop は `--json` をほかのトークンと同じように素通しし、解析しません。コマンドに JSON を出力させたい場合は、それを実装してください。例は実装しています。ここでは、引数の順序が保たれ、値は文字列です。
+- **ストリームと終了コード。** stdout と stderr はそのまま利用者へ出力されます。stdin はリダイレクトされている場合はそのまま渡され、端末に接続されている場合は空の入力になります。終了コードは変更されずに返されます。キャンセルされたコマンドや制限時間を超えたコマンドが成功扱いになることはありません。停止処理中にプログラムが 0 で終了しても、ResoLoop は `PLUGIN_COMMAND_CANCELLED` または `PLUGIN_COMMAND_TIMEOUT` を報告します。
+- **`--json` はプラグイン側で実装します。** ResoLoop は `--json` をほかの引数と同様にそのまま渡し、解析しません。コマンドに JSON を出力させたい場合はプラグイン側で実装してください。例のプラグインでは実装しており、以下のように引数の順序が保たれ、値は文字列として出力されます。
 
   ```bash
   resoloop --project "$PROJECT" hello --json "two words" "" -- --project=x
@@ -624,26 +624,26 @@ ResoLoop はコマンドを次のように起動します。
   ```
 
   （JSON では、`RESOLOOP_PLUGIN_HOST_ARGV` は JSON 配列をもう一度文字列としてエンコードしたものです。）
-- **プロセスツリーはコマンドの終了時に後始末されます。** コマンドは、自分のプロセスグループ（Linux）またはジョブ（Windows）の中で動きます。コマンドがどのように終わっても、そのグループまたはジョブにまだ残っているプロセスはすべて停止されるため、バックグラウンドのプロセスをあてにしないでください。これは後始末であり、保証ではありません。グループを抜けたプロセスは停止されません。Linux では、`setsid` か `setpgid` を呼んだ子プロセスが自分のグループを持ち、コマンドが戻ったあとも動き続けます。
-- **ResoLoop を呼び戻すときは、ロックに注意してください。** コマンドの実行中、ResoLoop はプロジェクトのプラグインのロックを保持します。プラグインの領域を必要とする呼び戻し（`plugin` のサブコマンド、別のプラグインのコマンド、`init`、`skills sync`、`uix recipe list` かプラグインのレシピ、プラグインのレシピを使う宣言ファイル）は、`PLUGIN_PROJECT_BUSY` で失敗します。`doctor` は失敗しません。終了コード 0 で終わり、問題を `[fail] plugins: PLUGIN_PROJECT_BUSY: …` の項目として報告するため、`doctor` を実行する呼び戻しは終了コードではなく、その項目を（`--json` で）読む必要があります。
+- **プロセスツリー。** コマンドは独自のプロセスグループ（Linux）またはジョブ（Windows）の中で実行されます。コマンドがどのような形で終了しても、そのグループまたはジョブに残っているプロセスはすべて停止されるため、バックグラウンドプロセスに依存しないでください。ただし、これは後始末であり、完全な保証ではありません。グループを抜けたプロセスは停止されません。Linux では、`setsid` や `setpgid` を呼んだ子プロセスが独自のグループを持つため、コマンド終了後も動作し続けます。
+- **ResoLoop の呼び戻し。** コマンドの実行中、ResoLoop はプロジェクトのプラグインロックを保持します。プラグイン領域を必要とする呼び戻し（`plugin` サブコマンド、別のプラグインコマンド、`init`、`skills sync`、`uix recipe list`、プラグインレシピの操作、プラグインレシピを使う宣言ファイル）は、`PLUGIN_PROJECT_BUSY` で失敗します。一方、`doctor` はエラー終了せず終了コード 0 で終わり、問題を `[fail] plugins: PLUGIN_PROJECT_BUSY: …` 項目として報告するため、`doctor` を呼び戻す場合は終了コードではなくその項目（`--json`）を確認する必要があります。
 
 #### `package/` を変えない
 
-`package/` は使う前に毎回ハッシュが計算され、ファイルが1つでも変わると、プラグインは使えなくなります（`PLUGIN_MODIFIED`）。そのため、コマンドは `RESOLOOP_PLUGIN_ROOT` に書き込んではいけません。仮想環境も `__pycache__` もビルドの出力もそこに置かないでください。代わりに `RESOLOOP_PLUGIN_DATA` へ書き込みます。ほかのランタイムではそのキャッシュとビルドのディレクトリを `data/` に向けてください。
+`package/` は使用前に毎回ハッシュ検証が行われ、ファイルが1つでも変更されているとプラグインは使用できなくなります（`PLUGIN_MODIFIED`）。そのため、コマンドは `RESOLOOP_PLUGIN_ROOT` に書き込んではいけません。仮想環境、`__pycache__`、ビルド出力をそこに置かず、代わりに `RESOLOOP_PLUGIN_DATA` へ書き込んでください。ほかのランタイムを使う場合も、キャッシュやビルド出力先を `data/` に向けてください。
 
-例は Python と uv で次のようにしています。
+例のプラグインでは、Python と uv を使って次のように構成しています。
 
 ```json
 "program": "uv",
 "args": ["run", "--project", "${pluginRoot}", "--locked", "python", "${pluginRoot}/hello.py"]
 ```
 
-- ResoLoop は `UV_PROJECT_ENVIRONMENT` を `<data>/.venv` に設定するため、uv は仮想環境を `data/` に作ります。`PYTHONPYCACHEPREFIX` を `<data>/.cache/python` に設定するため、バイトコードも `data/` へ出ます。
-- `pyproject.toml` は `[tool.uv] package = false` を宣言した、仮想プロジェクトです。uv はパッケージを導入せず、何もビルドしないため、`package/` の中には何も作られません（ビルドしたパッケージは、`*.egg-info` のような成果物をそこに残します）。
-- `--locked` を付けると、`uv.lock` が古いとき、uv は書き換えずに失敗します。`pyproject.toml` を編集したら、導入元のディレクトリで `uv lock` を実行し、`uv.lock` をコミットしてください。
-- 導入元のディレクトリの中で、`uv run` や `uv sync` を実行しないでください。そこに `.venv` ができます。仮想環境にはリンクがあり（`.venv/bin/python` はシンボリックリンクです）、Git の外のディレクトリの導入はリンクを拒否するため、コピーされずに、`PLUGIN_SOURCE_INVALID: Package contains a link.` で導入が失敗します。Git の導入元は無視されたファイルを導入しないため、その場合は `.gitignore` に `.venv/` を書いてください。または、スクラッチのコピーで試してください。
+- ResoLoop が `UV_PROJECT_ENVIRONMENT` を `<data>/.venv` に設定するため、uv は仮想環境を `data/` に作成します。また `PYTHONPYCACHEPREFIX` を `<data>/.cache/python` に設定するため、バイトコードも `data/` に出力されます。
+- `pyproject.toml` では `[tool.uv] package = false` を宣言し、仮想プロジェクトとしています。uv はパッケージをインストールせずビルドも行わないため、`package/` 内にファイルが生成されません（パッケージをビルドすると `*.egg-info` のような成果物が残ります）。
+- `--locked` を付けると、`uv.lock` が古い場合に uv は書き換えずに失敗します。`pyproject.toml` を編集したら、導入元のディレクトリで `uv lock` を実行し、`uv.lock` をコミットしてください。
+- 導入元のディレクトリ内で `uv run` や `uv sync` を実行しないでください。そこに `.venv` が作成されてしまいます。仮想環境にはリンクが含まれるため（`.venv/bin/python` はシンボリックリンクです）、Git 管理外のディレクトリから導入しようとするとリンクが拒否され、コピーされずに `PLUGIN_SOURCE_INVALID: Package contains a link.` で失敗します。Git の導入元では無視されたファイルは導入されないため、Git を使う場合は `.gitignore` に `.venv/` を記載してください。あるいは、検証用のコピーで動作確認してください。
 
-ResoLoop は依存するものを導入しません。利用者が何を導入すべきか（ここでは `uv`）はプラグイン自身の文書に書き、`tools` に宣言して、`doctor` が検査できるようにしてください。
+ResoLoop はプラグインの依存関係を自動で導入しません。利用者が何を導入する必要があるか（ここでは `uv`）はプラグイン自身のドキュメントに記載し、`tools` に宣言して `doctor` で検査できるようにしてください。
 
 ### スキル
 
@@ -651,7 +651,7 @@ ResoLoop は依存するものを導入しません。利用者が何を導入�
 "skills": [{ "name": "hello-guide", "path": "skills/hello-guide" }]
 ```
 
-`skills/hello-guide/SKILL.md` が存在しなければなりません。`path` の下のすべてのファイルが相対パスを保ったまま `.agents/skills/hello-guide/` へ配布されます。`SKILL.md` には、使うエージェントが期待する front matter（例のように `name` と `description`）を書き、`name` には manifest の項目の名前を使ってください。予約されているスキル名は、[名前](#名前)を参照してください。
+`skills/hello-guide/SKILL.md` が存在しなければなりません。`path` 配下のすべてのファイルが相対パスを保ったまま `.agents/skills/hello-guide/` へ配布されます。`SKILL.md` には、利用するエージェントが期待するフロントマター（例のように `name` と `description`）を記述し、`name` にはマニフェストのエントリ名を使ってください。予約されているスキル名については、[名前](#名前)を参照してください。
 
 ### レシピ
 
@@ -665,10 +665,10 @@ ResoLoop は依存するものを導入しません。利用者が何を導入�
 }]
 ```
 
-- JSON ファイルの形は書き出したレシピと同じです。最上位の `prototypes` オブジェクトの項目が prototype です。宣言がレシピを使うとき、`${key}` と、宣言したほかのすべてのパラメーターが置き換えられます。
-- 呼び出し側が与える必要のある値は、すべて manifest の `parameters` に宣言し、`key` を含めてください。呼び出し側は `$with` でこれらのパラメーターを過不足なく与える必要があります。
-- 実行中の Resonite で確かめた Component の型名だけを使ってください（たとえば `resoloop type query` で確かめます）。推測してはいけません。例は `FrooxEngine.UIX.RectTransform` と `FrooxEngine.UIX.Text` を使っています。
-- レシピは `uix recipe describe`、`uix recipe export` と、そのレシピを使う宣言への `validate` で、オフラインで確かめます。生成されるキーの接頭辞は `uix-plugin--<plugin-name>--<recipe-name>--<caller-key>` です。
+- JSON ファイルの構造はエクスポートしたレシピと同じで、最上位の `prototypes` オブジェクトの各エントリがプロトタイプになります。宣言ファイルでレシピが使われる際、`${key}` および宣言されたほかのすべてのパラメーターが置換されます。
+- 呼び出し側が指定する必要のある値はすべてマニフェストの `parameters` に宣言し、`key` も含めてください。呼び出し側は `$with` でこれらのパラメーターを過不足なく指定する必要があります。
+- 実行中の Resonite で確認した Component 型名のみを使ってください（たとえば `resoloop type query` で確認します）。推測してはいけません。例では `FrooxEngine.UIX.RectTransform` と `FrooxEngine.UIX.Text` を使っています。
+- レシピは、`uix recipe describe`、`uix recipe export`、およびそのレシピを使う宣言ファイルに対する `validate` によってオフラインで検証できます。生成されるキーの接頭辞は `uix-plugin--<plugin-name>--<recipe-name>--<caller-key>` です。
 
 ### tools
 
@@ -676,25 +676,25 @@ ResoLoop は依存するものを導入しません。利用者が何を導入�
 "tools": [{ "name": "uv", "executable": "uv", "versionArgs": ["--version"], "required": true, "hint": "Install uv from https://docs.astral.sh/uv/ and make sure it is on PATH." }]
 ```
 
-コマンドが必要とする外部プログラムは、すべて宣言してください。利用者に導入のしかたを伝える `hint` を付けます。一部のコマンドだけが必要とする tool には `"required": false` を使うと、その tool が不足していても `ready` は失敗せず、警告として表示されます。
+コマンドが必要とする外部プログラムはすべて宣言してください。利用者に導入方法を案内する `hint` も付けます。一部のコマンドでしか必要としないツールには `"required": false` を指定しておくと、そのツールが不足していても `ready` が失敗にならず、警告として表示されます。
 
 ### 作ったプラグインを試す
 
-自分のディレクトリで、ResoLoop のリポジトリの外で開発します。スクラッチのプロジェクト（一時ディレクトリで `resoloop init`）へ導入し、コマンドを実行して、また削除します。プラグイン名はプロジェクトごとのものなので、変更のたびに `plugin remove NAME --yes` と新しい `plugin install` が必要です。
+ResoLoop リポジトリの外にある独自のディレクトリで開発してください。テスト用のプロジェクト（一時ディレクトリで `resoloop init` を実行したもの）へ導入し、コマンドを実行したうえで削除する手順で試します。プラグイン名はプロジェクト単位で管理されるため、変更のたびに `plugin remove NAME --yes` と再度の `plugin install` が必要です。
 
 ## 安全と制限
 
 ### 信頼
 
-信頼できる導入元のプラグインだけを導入し、先にコード（manifest の `commands` と `tools` を含む）を読んでください。導入では何も実行されませんが、次の2つは実行します。プラグインのコマンドの実行と、`resoloop doctor` です。`doctor` は、プラグインのコマンドを1つも実行していなくても、各 tool の `executable` を `versionArgs` を付けてプロジェクトのディレクトリで実行します。
+信頼できる導入元のプラグインだけを導入し、事前にコード（マニフェストの `commands` と `tools` を含む）を確認してください。導入処理自体は何も実行しませんが、プラグインコマンドの実行と `resoloop doctor` の2つはプログラムを実行します。`doctor` は、プラグインコマンドを1度も実行していなくても、各ツールの `executable` に `versionArgs` を付けてプロジェクトディレクトリ内で実行します。
 
-- プラグインのコマンドと tools の検査は、利用者として動きます。利用者が読み書きできるファイルはすべて読み書きでき、ネットワークを使い、プロセスを起動できます。
-- プラグインのコマンドは環境（古い `RESOLOOP_PLUGIN_*` 変数を除く）を継承するため、その中のトークンや資格情報も含みます。tools の検査も利用者の環境で動きます。
-- ResoLoop はプラグインに署名せず、危険なコードがないか検査せず、サンドボックスの中でも動かしません。
+- プラグインコマンドとツール検査は利用者の権限で実行されます。利用者が読み書きできるすべてのファイルにアクセスでき、ネットワーク通信やプロセス起動も行えます。
+- プラグインコマンドは利用者の環境変数（古い `RESOLOOP_PLUGIN_*` 変数を除く）を継承するため、環境変数に含まれるトークンや資格情報も引き継がれます。ツール検査も利用者の環境で実行されます。
+- ResoLoop はプラグインの署名、スキャン、サンドボックス化を行いません。
 
 ### 導入元の確かめ方
 
-- Git の導入元ではレビューしたコミットの完全な SHA を `--ref` に使ってください。そのうえで、導入された SHA とレビューした SHA を比べます。導入の直後は、`plugin install --json` が `commit` として SHA を出力します。あとからは記録の `commit` を読みます。
+- Git の導入元では、レビューしたコミットの完全な SHA を `--ref` に指定してください。そのうえで、実際に導入された SHA とレビューした SHA を比較します。導入直後は `plugin install --json` の `commit` に SHA が出力され、あとからは記録の `commit` を確認できます。
 
   ```bash
   jq -r .commit "$PROJECT/.resoloop/plugins/hello/install.json"
@@ -706,12 +706,12 @@ ResoLoop は依存するものを導入しません。利用者が何を導入�
   <sha>
   ```
 
-  どちらの行も期待する SHA を表示しなければなりません。`plugin list` が表示するのは、導入の状態と検証の問題であり、コミットではありません。
-- ローカルのディレクトリからの導入は、導入元のパスだけを記録し、`commit` は `null` です。それが重要な場合は、ファイルを自分で比べてください。
+  どちらの行も期待する SHA と一致しなければなりません。`plugin list` が表示するのは導入状態と検証上の問題であり、コミットではありません。
+- ローカルディレクトリからの導入では導入元のパスだけが記録され、`commit` は `null` になります。内容の一致が重要な場合は、ご自身でファイルを比較してください。
 
 ### 記録との照合
 
-各プラグインの `install.json` には、`package/` のすべてのファイルの SHA-256 があります。プラグインが使われる前に（`plugin list`、コマンド、スキルの配布、レシピの参照、`doctor` で）、ResoLoop はパッケージ全体をもう一度読み、記録と比べます。ファイルの変更、ファイルの追加、ファイルの欠落、リンクに置き換えられたファイル、manifest の名前やバージョンの違いがあると、そのプラグインは使われません。たとえば次のようになります。
+各プラグインの `install.json` には、`package/` 内の全ファイルの SHA-256 が記録されています。プラグインが使用される前（`plugin list`、コマンド実行、スキル配布、レシピ参照、`doctor`）に、ResoLoop はパッケージ全体を再読み込みして記録と照合します。ファイルの変更・追加・欠落、リンクへの置き換え、またはマニフェストの名前やバージョンの不一致があると、そのプラグインは使用されません。たとえば次のようになります。
 
 ```bash
 echo "# edited" >> "$PROJECT/.resoloop/plugins/hello/package/hello.py"
@@ -724,84 +724,84 @@ hello  PROBLEM PLUGIN_MODIFIED: Package content differs from the install record.
 PLUGIN_MODIFIED: Installed plugins failed verification.
 ```
 
-（2行目は stderr に出て、コマンドは終了コード 6 で終わります。）壊れたプラグインが自然に直ることはありません。削除して（`plugin remove NAME --yes` は、壊れたプラグインでも動きます。ただし、プラグインのディレクトリか `package` 自体がリンクの場合を除きます。[更新と削除](#更新と削除)を参照）、導入し直してください。
+（2行目は stderr に出力され、コマンドは終了コード 6 で終了します。）壊れたプラグインが自動的に修復されることはありません。一度削除してから導入し直してください（`plugin remove NAME --yes` は壊れたプラグインでも動作しますが、プラグインのディレクトリや `package` 自体がリンクになっている場合は除きます。詳しくは[更新と削除](#更新と削除)を参照してください）。
 
-照合の対象に**含まれない**ものは、`data/` と、ファイルのパーミッションです（ファイルの集合と、各ファイルの内容のハッシュを比べます）。
+照合の対象に**含まれない**のは `data/` とファイルのパーミッションです（検証ではファイル一覧と各ファイル内容のハッシュを比較します）。
 
 ### 信頼とハッシュとサンドボックスの違い
 
-- **ハッシュは意図しない差分を検出します。** 誤って編集された、切り詰められた、書きかけのパッケージや、記録を更新しなかった何かが改ざんしたパッケージを検出します。
-- **ハッシュは署名ではありません。** ハッシュが示すのは、ファイルが導入されたときのファイルであることだけで、プラグインを書いた人については何も示しません。
-- **ハッシュはサンドボックスではありません。** 検証済みのプラグインも利用者の権限のすべてで動きます。
-- **`install.json` を書き込める相手への防御にはなりません。** 利用者の権限を持つ人は `package/` と `install.json` を一緒に変えられ、そのプラグインは問題なく検証されます。自分のアカウントの悪意ある利用者に対する完全な防御は対象外です。
-- コマンドのあとにプロセスグループやジョブを停止するのは、後始末であり、隔離ではありません。グループを抜けたプロセス（Linux では、たとえば `setsid` で抜けたもの）は動き続けます。
+- **ハッシュは意図しない差分を検出します。** 誤って編集・切り詰め・途中まで書き込まれたパッケージや、記録を更新せずに改ざんされたパッケージを検出します。
+- **ハッシュは署名ではありません。** ハッシュが示すのはファイルが導入時点のものと一致していることだけであり、誰がプラグインを作成したかは証明しません。
+- **ハッシュはサンドボックスではありません。** 検証済みのプラグインであっても、利用者が持つすべての権限で動作します。
+- **`install.json` を書き換えられる相手への防御にはなりません。** 利用者の権限を持つ者は `package/` と `install.json` の両方を変更でき、その場合は検証を通過してしまいます。自分のアカウントを利用する悪意ある操作者に対する完全な防御は対象外です。
+- コマンド終了後にプロセスグループやジョブを停止する処理は後始末であり、隔離ではありません。グループを抜けたプロセス（Linux では、たとえば `setsid` を使った場合）は動作し続けます。
 
 ### 現行の利用条件
 
-これらは現在の実装の条件です。コードで確かめ、可能なものは Linux で実行しました。管理領域のリンクの規則と Windows の規則は、コードを読んで確かめたもので、Windows では実行していません。
+これらは現在の実装における条件です。コードで確認し、可能なものは Linux で実行して確かめています。管理領域のリンクに関する規則と Windows の規則はコードを読んで確認したものであり、Windows では実行していません。
 
-- Git の導入元は作業ツリーのルートでなければなりません。Git の作業ツリーのサブディレクトリとベアリポジトリは `PLUGIN_SOURCE_INVALID` です。入れ子のリポジトリを含む Git の導入元も同じです。Git の導入元の無視されたファイルは導入されません。
-- Git の外の導入元は全体がコピーされます。その中の `.git`、リンク、特殊ファイルは拒否されます。
-- 導入元のパスはリンクを解決して扱われます。ローカルの導入元のパスはディレクトリへのリンクでもかまいません。ResoLoop は実体のディレクトリへ解決し、その実体が Git のルートかどうかとコピーされるファイルを決めます。記録される `source.location` は実体のパスです。`--project` も同じです。
-- ResoLoop が書き込む場所とコピーする場所では、リンクが拒否されます。コピーされるパッケージの中のリンクは、追跡されているかどうかにかかわらず拒否されます（Git の導入元の無視されたリンクはコピーされず、関係ありません）。`.resoloop`、`plugins`、プラグインのディレクトリ、`package`、`data` のどれかがリンクだと拒否され（`PLUGIN_PATH_UNSAFE`。検証は、`package` 自体がリンクの場合も、`package/` の中でリンクが見つかった場合も、`PLUGIN_MODIFIED` として報告します）、導入、削除、コマンドはそのリンクをたどりません。通常のディレクトリを使ってください。
-- 導入元とプロジェクトは重なってはいけません。どちらも、もう一方を含んではいけません（`file://` URL も同じです）。
-- `--ref` はすべての Git URL で必要です。`file://` も同じです。ディレクトリでは拒否されます。
-- スキルの配布が見るのは1つのディレクトリだけです。`init DIRECTORY` と `skills sync DIRECTORY` はそのディレクトリそのものの `.resoloop.json` を使います。導入、一覧、削除、コマンド、doctor、レシピは、代わりにカレントディレクトリから上へ向かって探します。
-- 失敗した導入は片付けられます。削除されるのは、その導入の staging ディレクトリだけです。すでにある導入物、その記録、その `data/` は変わりません。すでにファイルかディレクトリがある配置先が上書きされることはなく、ほかの導入の staging ディレクトリには触れません。
-- プラグインのコマンドは Linux と Windows でだけ動きます。Windows では `.exe` のプログラムだけが起動されます（`.cmd` と `.bat` は起動されません）。
+- Git の導入元は作業ツリーのルートでなければなりません。Git 作業ツリーのサブディレクトリやベアリポジトリは `PLUGIN_SOURCE_INVALID` になります。入れ子のリポジトリを含む Git 導入元も同様です。Git 導入元の無視されたファイルは導入されません。
+- Git 管理外の導入元は全体がコピーされます。その中に `.git`、リンク、特殊ファイルがあると拒否されます。
+- 導入元のパスはリンクを解決して扱われます。ローカルの導入元パスはディレクトリへのリンクでもかまいません。ResoLoop は実体ディレクトリへ解決したうえで、その実体が Git のルートかどうかやコピー対象ファイルを判定します。記録される `source.location` も実体のパスになります。`--project` も同様です。
+- ResoLoop が書き込む場所やコピーする場所ではリンクが拒否されます。コピー対象となるパッケージ内のリンクは、Git で追跡されているかどうかにかかわらず拒否されます（Git 導入元の無視されたリンクはコピーされないため影響しません）。`.resoloop`、`plugins`、プラグインのディレクトリ、`package`、`data` のいずれかがリンクの場合は拒否され（`PLUGIN_PATH_UNSAFE`。なお検証では、`package` 自体がリンクの場合も `package/` 内でリンクが見つかった場合も `PLUGIN_MODIFIED` として報告されます）、導入・削除・コマンド実行はそのリンクをたどりません。通常のディレクトリを使ってください。
+- 導入元とプロジェクトは重なってはなりません。いずれももう一方を含んではいけません（`file://` URL でも同様です）。
+- `--ref` は `file://` を含むすべての Git URL で必須であり、ディレクトリ指定では拒否されます。
+- スキルの配布は指定した1つのディレクトリだけを見ます。`init DIRECTORY` と `skills sync DIRECTORY` は、そのディレクトリ直下の `.resoloop.json` のみを使用します。一方、導入、一覧、削除、コマンド、doctor、レシピはカレントディレクトリから親ディレクトリ方向へ探索します。
+- 失敗した導入処理は自動的に片付けられます。削除されるのはその導入のステージングディレクトリだけです。既存の導入物、記録、`data/` は変更されません。すでにファイルやディレクトリが存在する配置先を上書きすることはなく、ほかの導入処理のステージングディレクトリにも手を付けません。
+- プラグインコマンドは Linux と Windows でのみ動作します。Windows では `.exe` のプログラムだけが起動されます（`.cmd` や `.bat` は起動されません）。
 
 ### 上限
 
 | 項目 | 上限 |
 | --- | --- |
 | パッケージのファイル数 | 10,000 |
-| パッケージの大きさ | 200 MiB |
-| manifest の大きさ | 256 KiB |
-| manifest の項目数 | commands 50 件、skills 50 件、recipes 50 件、tools 20 件 |
-| テキストの欄 | `description`、`purpose`、`hint` は 500 文字。`prototype` は 100 文字。 |
-| `install.json`、スキルの記録 | それぞれ 8 MiB（スキルの記録がこれより大きくなる場合は `PLUGIN_SKILL_RECORD_TOO_LARGE`） |
-| Git の操作 | それぞれ 120 秒 |
-| コマンドの期限 | `timeoutSeconds`（1〜86400）。ない場合は `commandTimeoutSeconds`（既定 900） |
-| doctor の tool の検査 | 30 秒、出力 64 KiB、最初の出力行だけを表示（最大 200 文字） |
+| パッケージのサイズ | 200 MiB |
+| マニフェストのサイズ | 256 KiB |
+| マニフェストの項目数 | コマンド 50 件、スキル 50 件、レシピ 50 件、ツール 20 件 |
+| テキストフィールド | `description`、`purpose`、`hint` は 500 文字。`prototype` は 100 文字。 |
+| `install.json`、スキルの記録 | 各 8 MiB（スキルの記録がこれを超える場合は `PLUGIN_SKILL_RECORD_TOO_LARGE`） |
+| Git の操作 | 各 120 秒 |
+| コマンドの制限時間 | `timeoutSeconds`（1〜86400）。未指定の場合は `commandTimeoutSeconds`（既定 900） |
+| doctor のツール検査 | 30 秒、出力 64 KiB、最初の出力行のみ表示（最大 200 文字） |
 
 ### 操作は1つずつ
 
-導入、削除、一覧、検証、すべてのプラグインのコマンドは、プロジェクトのプラグインのロック（`.resoloop/plugins/.lock`）を取ります。ほかの操作がそのロックを保持していると、すぐに `PLUGIN_PROJECT_BUSY`（終了コード 7）で失敗します。実行中のプラグインのコマンドがロックを保持するのは、実行の間じゅうです。「失敗する」の例外は `doctor` で、失敗した `plugins` の項目を `PLUGIN_PROJECT_BUSY` とともに出力し、終了コード 0 で終わります。このロックは協調的なものです。ResoLoop 自身の操作を直列にしますが、ほかのプログラムは対象外です。
+導入、削除、一覧表示、検証、およびすべてのプラグインコマンドは、プロジェクトのプラグインロック（`.resoloop/plugins/.lock`）を取得します。別の操作がすでにロックを保持している場合は、即座に `PLUGIN_PROJECT_BUSY`（終了コード 7）で失敗します。実行中のプラグインコマンドは、実行完了までロックを保持し続けます。例外は `doctor` で、失敗せず、失敗した `plugins` 項目を `PLUGIN_PROJECT_BUSY` とともに出力して終了コード 0 で終了します。このロックは協調ロックであり、ResoLoop 自身の操作を直列化しますが、ほかのプログラムは対象外です。
 
 ## エラー
 
-エラーは stderr に `CODE: message` の形で出力され、`next:` の行が続きます。`--json` を付けると、stderr に `{"ok":false,"error":{"code","message","context","suggestions"}}` の形で出力されます。
+エラーは stderr に `CODE: message` の形式で出力され、`next:` の行が続きます。`--json` を付けると、stderr に `{"ok":false,"error":{"code","message","context","suggestions"}}` の形式で出力されます。
 
 | コード | 終了コード | 意味と対処 |
 | --- | --- | --- |
-| `PLUGIN_PROJECT_NOT_FOUND` | 3 | `--project` のディレクトリに `.resoloop.json` がない、またはカレントディレクトリから上へ向かっても見つかりません。`resoloop init DIR` を実行するか、`--project` を渡してください。`--project` がないとき、これを出すのは `plugin install`、`plugin list`、`plugin remove` だけで、`uix recipe` と `doctor` はプラグインなしで続けます。`doctor --project DIR` は、これを失敗した `plugins` の項目として報告し、終了コード 0 で終わります。 |
-| `PLUGIN_SOURCE_NOT_FOUND` | 5 | `SOURCE` が、存在するディレクトリでも URL でもありません。パスを確かめてください。 |
-| `PLUGIN_SOURCE_INVALID` | 6 | 導入元を導入できません。Git のサブディレクトリ、ベアリポジトリ、入れ子のリポジトリや `.git`、リンクや特殊ファイル、プロジェクトとの重なり、ディレクトリと一緒の `--ref`、不正または曖昧な ref、拒否された URL（資格情報、クエリ、フラグメント、未対応のスキーム）、通常でない Git のエントリ、多すぎるファイルやバイト数のどれかです。メッセージを読み、[現行の利用条件](#現行の利用条件)を参照してください。 |
-| `PLUGIN_MANIFEST_NOT_FOUND` | 6 | `resoloop-plugin.json` がパッケージのルートにありません。Git では、リポジトリのルートになければなりません。 |
-| `PLUGIN_MANIFEST_INVALID` | 6 | manifest か、それが参照するファイルが不正です。各 `$.path: message` は `context.errors`（`--json`）を見てください。 |
-| `PLUGIN_SCHEMA_UNSUPPORTED` | 6 | `schemaVersion` が `1` ではありません。manifest のそれ以外の部分が有効なときに報告されます。 |
-| `PLUGIN_INCOMPATIBLE_VERSION` | 6 | 実行中の ResoLoop が、プラグインの `minVersion` と `maxVersionExclusive` の範囲の外です。互換性のある ResoLoop かプラグインのバージョンを使ってください。 |
-| `PLUGIN_NAME_CONFLICT` | 6 | プラグイン、コマンド、スキル、レシピの名前が、予約されているか、導入済みの別のプラグインですでに使われています。manifest で名前を変えるか、もう一方のプラグインを削除してください。 |
-| `PLUGIN_ALREADY_INSTALLED` | 6 | その名前のプラグインが導入済みです。先に削除してください。 |
-| `PLUGIN_GIT_REF_REQUIRED` | 2 | Git URL が `--ref` なしで渡されました。`--ref` を付けてください（コミット SHA の全体が最も確実です）。 |
-| `PLUGIN_GIT_REF_NOT_FOUND` | 5 | その ref がリポジトリにありません。 |
-| `PLUGIN_GIT_FAILED` | 9 | `git` が失敗したか、時間切れになりました（クローン、ネットワーク、認証、`git` がない場合）。メッセージはあえて一般的な文面にしてあり、URL を含みません。`git` で直接クローンを試してください。 |
-| `PLUGIN_MODIFIED` | 6 | パッケージが `install.json` と一致しなくなりました。プラグインを削除して導入し直してください。このプラグインがある間は、プロジェクトのプラグインのコマンド、すべてのプラグインの `plugin install`、スキルの配布、プラグインのレシピの実行が拒否されます。 |
-| `PLUGIN_RECORD_INVALID` | 6 | `install.json` が読めない、形式が不正、または manifest と矛盾しています。プラグインを削除して導入し直してください。 |
-| `PLUGIN_PATH_UNSAFE` | 6 | ResoLoop が管理するパス（`.resoloop`、`plugins`、プラグインのディレクトリ、`package`、`data`）の中に、リンク、特殊ファイル、ディレクトリでないものがあります。通常のディレクトリに置き換えてください。 |
-| `PLUGIN_IGNORE_CONFLICT` | 6 | `.resoloop/plugins/.gitignore` があり、管理対象の `*` ではありません。別の場所へ移してください。 |
-| `PLUGIN_REMOVE_REFUSED` | 6 | `plugin remove` がディレクトリを安全に削除できませんでした。パーミッションを確かめて、もう一度試してください。 |
-| `CONFIRMATION_REQUIRED` | 6 | `--yes` のない `plugin remove` です。対象を確かめたうえで、`--yes` を付けてください。 |
-| `PLUGIN_NOT_INSTALLED` | 5 | その名前のプラグインがありません（またはレシピが、導入されていないプラグインを求めています）。`plugin list` を確かめてください。 |
-| `PLUGIN_NAME_INVALID` | 2 | `plugin remove` に渡したプラグイン名が、名前の規則に従っていません。 |
-| `PLUGIN_PROJECT_BUSY` | 7 | 別の操作（多くは実行中のプラグインのコマンド）が、プロジェクトのプラグインのロックを保持しています。その終了を待ち、コマンドをもう一度実行してください。`doctor` は終了コード 7 では終わらず、`[fail] plugins: PLUGIN_PROJECT_BUSY: …` を出力して終了コード 0 で終わります。 |
-| `PLUGIN_COMMAND_START_FAILED` | 9 | プログラムを起動できませんでした。絶対パスの `PATH` の項目に見つからない、パッケージのファイルがない、通常のファイルでない、または実行できない、Windows の `.exe` の規則、引数に NUL がある、または ResoLoop が自分の呼び戻し方を判断できなかった、のどれかです。プログラムを導入するか、manifest やファイルのモードを直してください。 |
-| `PLUGIN_COMMAND_TIMEOUT` | 8 | コマンドが期限を超えて、停止されました。manifest の `timeoutSeconds` か `commandTimeoutSeconds` を大きくしてください。 |
-| `PLUGIN_COMMAND_CANCELLED` | 7 | コマンドが中断され（Ctrl+C か終了のシグナル）、そのプロセスツリーが停止されました。 |
-| `PLUGIN_COMMAND_STOP_FAILED` | 7 | コマンドのプロセスツリーが停止したことを、ResoLoop が確認できませんでした。もう一度実行する前に、残っているプロセスを探してください。 |
-| `UNKNOWN_COMMAND` | 2 | その名前は、本体のコマンドでも、選んだプロジェクトの導入済みのプラグインのコマンドでもありません。 |
-| `SKILL_SYNC_REQUIRED` | 6 | `skills sync --check` が、書き込むべきファイルを見つけました。`skills sync --update` を実行してください。プラグインのスキルだけが同期待ちのときも、メッセージは同梱スキルに触れています。`--json` では、同期待ちのファイルは stderr の `error.context.report.plugins` にあります。 |
-| `SKILL_SYNC_CONFLICT` | 6 | 配布済みのスキルが編集された、所有者がない、別のプラグインが所有している、またはパスが安全ではありません。何も書き込まれていません。`context.pluginConflicts` を見てください。 |
-| `UIX_RECIPE_NOT_FOUND` | 5 | そのレシピはありません。`uix recipe list` を実行してください。プロジェクトが見つからないとき（プロジェクトの外で `--project` がなければ、本体のレシピだけが知られています）は、`hello:hello-card` のようなプラグインのレシピでも、このエラーになります。プロジェクトの中で実行するか、`--project` を渡してください。 |
+| `PLUGIN_PROJECT_NOT_FOUND` | 3 | `--project` で指定したディレクトリに `.resoloop.json` がないか、カレントディレクトリから親ディレクトリ方向へ探索しても見つかりません。`resoloop init DIR` を実行するか、`--project` を指定してください。`--project` がないときにこのエラーになるのは `plugin install`、`plugin list`、`plugin remove` だけで、`uix recipe` と `doctor` はプラグインなしで続行します。`doctor --project DIR` は、これを失敗した `plugins` 項目として報告し、終了コード 0 で終了します。 |
+| `PLUGIN_SOURCE_NOT_FOUND` | 5 | `SOURCE` が既存のディレクトリでも URL でもありません。パスを確認してください。 |
+| `PLUGIN_SOURCE_INVALID` | 6 | 導入元を導入できません。原因は、Git のサブディレクトリ、ベアリポジトリ、入れ子のリポジトリや `.git`、リンクや特殊ファイル、プロジェクトとの重なり、ディレクトリ指定と `--ref` の併用、不正または曖昧な ref、拒否された URL（資格情報、クエリ、フラグメント、未対応スキーム）、通常ファイルではない Git エントリ、またはファイル数・サイズの上限超過のいずれかです。メッセージを確認し、[現行の利用条件](#現行の利用条件)を参照してください。 |
+| `PLUGIN_MANIFEST_NOT_FOUND` | 6 | `resoloop-plugin.json` がパッケージのルートに見つかりません。Git の場合はリポジトリのルートに配置する必要があります。 |
+| `PLUGIN_MANIFEST_INVALID` | 6 | マニフェスト、またはマニフェストが参照するファイルが不正です。各 `$.path: message` は `context.errors`（`--json`）で確認してください。 |
+| `PLUGIN_SCHEMA_UNSUPPORTED` | 6 | `schemaVersion` が `1` ではありません。マニフェストのそれ以外の部分が有効な場合に報告されます。 |
+| `PLUGIN_INCOMPATIBLE_VERSION` | 6 | 実行中の ResoLoop が、プラグインの `minVersion` と `maxVersionExclusive` の範囲外です。互換性のある ResoLoop またはプラグインのバージョンを使用してください。 |
+| `PLUGIN_NAME_CONFLICT` | 6 | プラグイン、コマンド、スキル、レシピのいずれかの名前が予約済みであるか、導入済みの別プラグインで既に使用されています。マニフェストで名前を変更するか、もう一方のプラグインを削除してください。 |
+| `PLUGIN_ALREADY_INSTALLED` | 6 | その名前のプラグインは既に導入されています。先に削除してください。 |
+| `PLUGIN_GIT_REF_REQUIRED` | 2 | Git URL が `--ref` なしで指定されました。`--ref` を付けてください（完全なコミット SHA の指定が最も確実です）。 |
+| `PLUGIN_GIT_REF_NOT_FOUND` | 5 | 指定した ref がリポジトリに存在しません。 |
+| `PLUGIN_GIT_FAILED` | 9 | `git` が失敗したかタイムアウトしました（クローン、ネットワーク、認証、`git` の未導入）。メッセージは意図的に一般的な表現にしてあり、URL は含みません。`git` コマンドで直接クローンできるか試してください。 |
+| `PLUGIN_MODIFIED` | 6 | パッケージが `install.json` と一致しなくなりました。プラグインを削除して導入し直してください。この状態のプラグインがある間は、そのプロジェクトのプラグインコマンド、あらゆるプラグインの `plugin install`、スキルの配布、プラグインレシピの実行が拒否されます。 |
+| `PLUGIN_RECORD_INVALID` | 6 | `install.json` が読み取れない、形式が不正、またはマニフェストと矛盾しています。プラグインを削除して導入し直してください。 |
+| `PLUGIN_PATH_UNSAFE` | 6 | ResoLoop が管理するパス（`.resoloop`、`plugins`、プラグインのディレクトリ、`package`、`data`）の中に、リンク、特殊ファイル、またはディレクトリ以外のものが存在します。通常のディレクトリに置き換えてください。 |
+| `PLUGIN_IGNORE_CONFLICT` | 6 | `.resoloop/plugins/.gitignore` が存在しますが、管理対象の内容（`*`）と一致しません。別の場所へ退避してください。 |
+| `PLUGIN_REMOVE_REFUSED` | 6 | `plugin remove` がディレクトリを安全に削除できませんでした。パーミッションを確認してから再試行してください。 |
+| `CONFIRMATION_REQUIRED` | 6 | `--yes` を付けずに `plugin remove` を実行しました。対象を確認したうえで `--yes` を付けてください。 |
+| `PLUGIN_NOT_INSTALLED` | 5 | その名前のプラグインが導入されていません（またはレシピが未導入のプラグインを参照しています）。`plugin list` で確認してください。 |
+| `PLUGIN_NAME_INVALID` | 2 | `plugin remove` に指定したプラグイン名が名前の規則に従っていません。 |
+| `PLUGIN_PROJECT_BUSY` | 7 | 別の操作（多くは実行中のプラグインコマンド）がプロジェクトのプラグインロックを保持しています。その終了を待ってから再実行してください。`doctor` は終了コード 7 にはならず、`[fail] plugins: PLUGIN_PROJECT_BUSY: …` を出力して終了コード 0 で終了します。 |
+| `PLUGIN_COMMAND_START_FAILED` | 9 | プログラムを起動できませんでした。`PATH` の絶対パスエントリに見つからない、パッケージ内のファイルが存在しない・通常ファイルでない・実行権限がない、Windows の `.exe` 規則に違反している、引数に NUL が含まれている、または ResoLoop が自身の呼び戻し方法を判断できなかった、のいずれかです。プログラムを導入するか、マニフェストやファイルのパーミッションを修正してください。 |
+| `PLUGIN_COMMAND_TIMEOUT` | 8 | コマンドが制限時間を超えたため停止されました。マニフェストの `timeoutSeconds` または `commandTimeoutSeconds` の値を大きくしてください。 |
+| `PLUGIN_COMMAND_CANCELLED` | 7 | コマンドが中断され（Ctrl+C または終了シグナル）、そのプロセスツリーが停止されました。 |
+| `PLUGIN_COMMAND_STOP_FAILED` | 7 | コマンドのプロセスツリーが停止したことを ResoLoop が確認できませんでした。再実行する前に、残存しているプロセスがないか確認してください。 |
+| `UNKNOWN_COMMAND` | 2 | 指定した名前は、本体のコマンドでも、選択されたプロジェクトに導入済みのプラグインコマンドでもありません。 |
+| `SKILL_SYNC_REQUIRED` | 6 | `skills sync --check` で書き込むべきファイルが検出されました。`skills sync --update` を実行してください。プラグインのスキルだけが同期待ちの場合も、メッセージには同梱スキルへの言及が含まれます。`--json` では、同期待ちのファイルが stderr の `error.context.report.plugins` に出力されます。 |
+| `SKILL_SYNC_CONFLICT` | 6 | 配布済みのスキルが編集されている、所有者が未記録である、別のプラグインが所有している、またはパスが安全ではありません。何も書き込まれていません。`context.pluginConflicts` を確認してください。 |
+| `UIX_RECIPE_NOT_FOUND` | 5 | 該当するレシピが存在しません。`uix recipe list` を実行してください。プロジェクトが見つからない場合（プロジェクト外で `--project` が未指定だと、本体のレシピのみが認識されます）は、`hello:hello-card` のようなプラグインレシピでもこのエラーになります。プロジェクト内で実行するか、`--project` を指定してください。 |
 
-ほかにも次のプラグインのコードに出会うことがあります。`PLUGIN_SKILL_RECORD_INVALID`（スキルの記録 `.agents/skills/.resoloop-plugins.json` が壊れています。ResoLoop は壊れた記録を空として扱わないため、バージョン管理から復元してください）、`PLUGIN_SKILL_WRITE_FAILED`（スキルのファイルを書き込めませんでした。パーミッションを直し、`skills sync --update` をもう一度実行してください）、`PLUGIN_SKILL_RECORD_TOO_LARGE` です。
+このほかにも、次のプラグインエラーコードが発生することがあります。`PLUGIN_SKILL_RECORD_INVALID`（スキルの記録 `.agents/skills/.resoloop-plugins.json` が壊れています。ResoLoop は壊れた記録を空として扱わないため、バージョン管理から復元してください）、`PLUGIN_SKILL_WRITE_FAILED`（スキルファイルを書き込めませんでした。パーミッションを修正し、`skills sync --update` を再実行してください）、`PLUGIN_SKILL_RECORD_TOO_LARGE` です。

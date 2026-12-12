@@ -2,41 +2,41 @@
 
 # UIXコントロールレシピの拡張と効率比較
 
-2026-09-24〜25。既存のbutton・boolean-state・scroll-contentに、value-state・text-input・toggle・choice・sliderを追加した。形、色、文字、素材、固定寸法、フィードバック表現は利用側が指定する。
+2026-09-24〜25。既存のbutton・boolean-state・scroll-contentに、value-state・text-input・toggle・choice・sliderを追加しました。形、色、文字、素材、固定寸法、フィードバック表現は利用側が指定します。
 
 ## 機能と境界
 
 | レシピ | 機能構造 | 利用側が用意するもの |
 | --- | --- | --- |
-| value-state | typed ValueFieldと初期値。再applyで現在値を保持 | 型、初期値、用途 |
-| text-input | focus用Button、TextField、TextEditorの参照接続 | 入力用Graphic、別SlotのText、文言・書体・配置 |
-| toggle | Button slot eventとButtonToggle、共有boolへの参照 | 状態の保存先、ヒット領域、任意のフィードバック |
+| value-state | 型付きValueFieldと初期値。再applyで現在値を保持 | 型、初期値、用途 |
+| text-input | フォーカス用Button、TextField、TextEditorの参照接続 | 入力用Graphic、別SlotのText、文言・書体・配置 |
+| toggle | ButtonのSlotイベントとButtonToggle、共有boolへの参照 | 状態の保存先、ヒット領域、任意のフィードバック |
 | choice | ValueRadio、共有状態、各項目の派生selected出力 | 選択値、項目数、配置・外観 |
 | slider | floatの範囲・初期値・方向、ハンドルへの参照 | 軌道、つまみ、基準位置anchorOffset、寸法・表現 |
 
-choiceのselected boolをページのIsActiveへ接続すればタブ、bool状態とtoggleをパネルのIsActiveへ接続すれば開閉パネルを構成できる。これらに専用の見た目付きレシピは不要。Dropdownのフォーカス・外側クリック・キーボード操作は、今回の部品だけで実装済みとはしない。
+choiceのselected boolをページのIsActiveへ接続すればタブを、bool状態とtoggleをパネルのIsActiveへ接続すれば開閉パネルを構成できます。これらに専用の見た目付きレシピは不要です。ドロップダウンのフォーカス・外側クリック・キーボード操作は、今回の部品だけで実装済みとはみなしません。
 
-利用中の文字列はcaller TextのinitialFields.Contentへ、共通状態やslider値の初期値はrecipeのinitialFieldsへ置く。派生selectedと駆動先anchorは別のwriterやfieldsで上書きしない。[接続方法](../skills/codex/resonite-uix/references/recipes.md)と[検証雛形](../skills/codex/resonite-uix/references/control-verification.md)もinit/skills syncで配布する。
+利用中の文字列は利用側のTextのinitialFields.Contentへ、共通状態やslider値の初期値はレシピのinitialFieldsへ置きます。派生selectedや駆動先のアンカーは、別の書き込み元やfieldsで上書きしないでください。[接続方法](../skills/codex/resonite-uix/references/recipes.md)と[検証雛形](../skills/codex/resonite-uix/references/control-verification.md)もinit/skills syncで配布します。
 
 ## 実機調査で直した点
 
-ResoniteLink 0.13.1のTypeReferenceはopen genericと引数を別々に返す。従来adapterは引数を末尾へ追加し、Sliderのdirection型を `Slider<>+Direction<float>` としていた。公開upstreamモデルの説明を確認し、placeholderへ引数を配置するようadapter内で修正。runtime Reflectionで `Slider<float>+Direction` とenumのHorizontal/Verticalを確認し、宣言の厳密検証・値変換まで実機で通した。CoreへResoniteLinkモデルは追加していない。
+ResoniteLink 0.13.1のTypeReferenceは、オープンジェネリックと引数を別々に返します。従来のアダプターは引数を末尾へ追加しており、Sliderのdirection型を `Slider<>+Direction<float>` としていました。公開されているアップストリームモデルの説明を確認し、プレースホルダーへ引数を配置するようアダプター内で修正しました。実行時のReflectionで `Slider<float>+Direction` とenumのHorizontal/Verticalを確認し、宣言の厳密検証と値変換まで実機で通しました。CoreへResoniteLinkモデルは追加していません。
 
-また、方向変更だけではAnchorOffsetが横用のまま残ることを実測。最終レシピではanchorOffsetもcallerの必須引数にした。中央を通る横向きなら[0,0.5]、縦向きなら[0.5,0]を指定でき、別の基準位置にも対応できる。これはレシピの固定デザインではない。
+また、方向を変更しただけではAnchorOffsetが横用の値のまま残ることを実測で確認しました。最終レシピでは、anchorOffsetも利用側の必須引数にしました。中央を通る横向きなら[0,0.5]、縦向きなら[0.5,0]を指定でき、別の基準位置にも対応できます。これはレシピの固定デザインではありません。
 
 ## 比較方法
 
-両側ともAstra軽（gpt-6-astra / low）の独立したサブエージェント。CLIとスキルを別ディレクトリへ固定し、publishは親が行って両エージェントの測定対象から除外した。両側へ同じ設定パネル制作課題を渡し、相手の成果物・現在の製品ソースは読ませていない。
+両側ともAstra軽（gpt-6-astra / low）の独立したサブエージェントです。CLIとスキルを別ディレクトリへ固定し、publishは親が行って両エージェントの測定対象から除外しました。両側へ同じ設定パネル制作課題を渡し、相手の成果物や現在の本体ソースは読ませていません。
 
-課題は、文字入力、boolトグル、二択の単一選択、floatスライダーを一つのworld-spaceパネルに作ること。参照接続、可逆probe、編集値を維持した再apply、通常/変更後/背面の実写、正確なテストrootのfinally清掃を要求した。実機はユーザー指定port 55855、Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0。
+課題は、文字入力、boolトグル、二択の単一選択、floatスライダーを一つのワールド空間パネルに作ることです。参照接続、可逆プローブ、編集値を維持した再apply、通常/変更後/背面の実写、正確なテスト用ルートのfinallyでの清掃を要求しました。実機はユーザー指定のポート55855、Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0です。
 
-ベースラインは今回の拡張前、つまり前回追加した3レシピとbrief/reportを使用可能な版。改善側は8レシピとgeneric型修正を使用した。したがって前回のボタンだけの比較とは別の実験である。
+ベースラインは今回の拡張前、つまり前回追加した3レシピとbrief/reportを使用できる版です。改善側は8レシピとジェネリック型の修正を使用しました。したがって、前回のボタンだけの比較とは別の実験です。
 
-比較用CLIを固定した後、最終ソースではsliderのanchorOffsetを必須引数に拡張した。比較課題は横向きで、固定版の既定offsetで成立するものだった。以下は固定版の実測であり、最終版の縦向き対応による効率効果を含めていない。最終版の横/縦方向は別の実機回帰で確認した。
+比較用CLIを固定した後、最終ソースではsliderのanchorOffsetを必須引数に拡張しました。比較課題は横向きで、固定版の既定オフセットで成立するものでした。以下は固定版の実測であり、最終版の縦向き対応による効率への効果は含めていません。最終版の横/縦方向は別の実機回帰で確認しました。
 
 ## 実測結果
 
-各条件1回の結果。今回のレシピ拡張だけでは、エージェント使用量の削減を確認できなかった。
+各条件1回の結果です。今回のレシピ拡張だけでは、エージェント使用量の削減を確認できませんでした。
 
 | 指標 | 拡張前 | 拡張後 | 変化 |
 | --- | ---: | ---: | ---: |
@@ -46,21 +46,21 @@ ResoniteLink 0.13.1のTypeReferenceはopen genericと引数を別々に返す。
 | 出力トークン | 8,317 | 8,420 | +1.2% |
 | CLI呼び出し | 58 | 62 | +6.9% |
 | ログ対象CLIの実行時間合計 | 105.380秒 | 86.153秒 | −18.2% |
-| エージェントsession経過時間 | 8分51.7秒 | 9分20.0秒 | +5.3% |
-| ソースmanifestのファイルサイズ | 28,805 bytes | 24,021 bytes | −16.6% |
+| エージェントのセッション経過時間 | 8分51.7秒 | 9分20.0秒 | +5.3% |
+| ソースマニフェストのファイルサイズ | 28,805 bytes | 24,021 bytes | −16.6% |
 
-トークンは各sessionの最終token_count実測。キャッシュを除く入力はinput_tokens − cached_input_tokensで算出した。CLI回数は各armのrun.jsonlに加え、ロガー導入前のhelpを1回ずつ含む。そのhelpの時間・出力bytesは推定していない。CLI実行時間はモデルの生成、ファイル編集、画像確認等を含まないため、完成までの時間とは異なる。session時間は最初と最後の記録の差で、親の実装・publish・回帰検証・集計作業は含まない。これらからアカウントの使用量枠や料金の削減率は算定できない。
+トークンは各セッションの最終token_countの実測値です。キャッシュを除く入力はinput_tokens − cached_input_tokensで算出しました。CLI呼び出し回数には、各条件のrun.jsonlに加え、ロガー導入前のhelpを1回ずつ含んでいます。そのhelpの時間や出力バイト数は推定していません。CLI実行時間にはモデルの生成、ファイル編集、画像確認などを含まないため、完成までの時間とは異なります。セッション時間は最初と最後の記録の差であり、親の実装・publish・回帰検証・集計作業は含みません。これらからアカウントの使用量枠や料金の削減率は算定できません。
 
-両側とも通常/変更後/背面の実写を取得し、9件の可逆probe、編集した4状態の保持、再applyで変更ゼロ、所有rootの正確な削除と不在確認を完了した。拡張後には24件の参照・状態・素材の明示的検査も残した。最終パネルは拡張前26 Slots / 67 Components、拡張後26 Slots / 60 Components。意匠と作者の選択が異なるので、component数やmanifestサイズの差をレシピ単独の効果とはしない。
+両側とも通常/変更後/背面の実写を取得し、9件の可逆プローブ、編集した4状態の保持、再applyでの変更ゼロ、所有ルートの正確な削除と不在確認を完了しました。拡張後側では24件の参照・状態・素材の明示的検査も残しています。最終パネルは拡張前が26 Slots / 67 Components、拡張後が26 Slots / 60 Componentsでした。意匠と作者の選択が異なるため、Component数やマニフェストサイズの差はレシピ単独の効果とはみなしません。
 
-両側にschemaVersion・camera宣言形式などの調査/修正が発生した。拡張後は同一Slotの複数material providerによる曖昧な再接続を修正するため、所有rootを検証して一度作り直した。さらに撮影時のworld scaleを修正した。レシピの互換性・内部接続の失敗は報告されていないが、宣言スキーマ、素材の識別、撮影の試行錯誤はレシピで省略できていない。改善側は公開DTO metadataを大量出力した場面もある。これらは観測した要因であり、各要因のトークン増分を分離して測ったわけではない。
+両側でschemaVersionやカメラ宣言形式などの調査・修正が発生しました。拡張後側では、同一Slot上の複数マテリアルプロバイダーによる曖昧な再接続を修正するため、所有ルートを検証して一度作り直しました。さらに撮影時のワールドスケールも修正しました。レシピの互換性や内部接続の失敗は報告されていませんが、宣言スキーマ、素材の識別、撮影の試行錯誤はレシピでは省略できていません。改善側では公開DTOのメタデータを大量に出力した場面もあります。これらは観測した要因であり、各要因によるトークン増分を分離して測定したわけではありません。
 
-次の改善候補は、外観を含まない有効なmanifest/camera宣言の雛形、CLIからの限定的なschema照会、material providerの安定した識別を作成前に検査する仕組み。部品数を増やすだけで使用量が下がるとは判断しない。今回の各1回の比較には生成のばらつきと独立したデザイン判断も含まれるため、削減率を主張するには同じ構造・検証範囲で複数回の比較が必要。
+次の改善候補は、外観を含まない有効なマニフェスト/カメラ宣言の雛形、CLIからの限定的なスキーマ照会、マテリアルプロバイダーの安定した識別を作成前に検査する仕組みです。部品数を増やすだけで使用量が下がるとは判断しません。今回の各1回の比較には生成のばらつきや独立したデザイン判断も含まれるため、削減率を主張するには同じ構造・検証範囲で複数回の比較が必要です。
 
 ## 証跡
 
-ローカル `artifacts/efficiency-controls/`（git対象外）のbaseline/optimized各report.mdを入口に、manifest、helper、CLIログ、probe、capture、状態保持・清掃記録を保存する。session-metrics.jsonは各session JSONLの最後のtoken_countから抽出する。collect-metrics.ps1とbinary-hashes.jsonに集計手順・比較用DLLの識別を残す。個人のsession全文や素材はソース管理へ追加しない。
+ローカル `artifacts/efficiency-controls/`（git対象外）のbaseline/optimizedそれぞれのreport.mdを入口として、マニフェスト、ヘルパー、CLIログ、プローブ、キャプチャ、状態保持・清掃記録を保存しています。session-metrics.jsonは各セッションのJSONLにある最後のtoken_countから抽出します。collect-metrics.ps1とbinary-hashes.jsonに集計手順と比較用DLLの識別情報を残しています。個人のセッション全文や素材はソース管理へ追加しません。
 
-最終ソースの回帰は、レシピ展開・未指定引数/無効参照・状態の所有・スキル配布保護・generic型mappingをオフラインで検査する。opt-in実機回帰では、editor参照、toggle参照、選択の両状態/未選択、sliderの端点/中間/縦方向、値復元、編集値保持、タブ表示、再apply無変更を確認する。物理的なクリック・キーボード入力・drag、複数ユーザー、保存再取出しは別の未実施項目として扱う。
+最終ソースの回帰では、レシピ展開、未指定引数や無効参照、状態の所有、スキル配布保護、ジェネリック型のマッピングをオフラインで検査します。オプトインの実機回帰では、editor参照、toggle参照、選択の両状態と未選択、sliderの端点・中間・縦方向、値復元、編集値保持、タブ表示、再applyで変更がないことを確認します。物理的なクリック・キーボード入力・ドラッグ、複数ユーザー、保存と再取り出しは、別の未実施項目として扱います。
 
-最終検証は `dotnet build ResoLoop.slnx --no-restore` が警告/エラー0、`dotnet test ResoLoop.slnx --no-build` がoffline 264件と通常のintegration harness 16件成功。後者のopt-in本体は環境変数なしでは実行されない。別途 `RESOLOOP_RUN_INTEGRATION=1` と接続URLを指定したUixRecipeIntegrationTestsは実機2件成功。スキルのquick_validateとgit diff --checkも成功した。
+最終検証では、`dotnet build ResoLoop.slnx --no-restore` が警告・エラー0で完了し、`dotnet test ResoLoop.slnx --no-build` はオフライン264件と通常のインテグレーションハーネス16件が成功しました。後者のオプトイン本体は環境変数なしでは実行されません。別途、`RESOLOOP_RUN_INTEGRATION=1` と接続URLを指定したUixRecipeIntegrationTestsでも実機2件が成功しました。スキルのquick_validateとgit diff --checkも成功しました。
