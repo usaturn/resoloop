@@ -15,7 +15,7 @@ resoloop schema describe probe --json
 
 scaffoldはownership、名前付きroot、空のcomponents、カメラのブックマークを生成します。Canvasや色・形・素材は指定しません。既存ファイルは上書きしません。プロジェクト全体の初期化が必要な場合は、従来のinitを使います。initのcameraの例も同じ型に基づいています。
 
-schema describeは実際のパーサーDTOのコンストラクターから項目名・型・既定値を生成し、そのDTOで例をシリアライズします。対象はdocument/node/slot/component/camera/test/assertion/probeです。これは展開後の宣言の仕様であり、JSON Schema規格の出力ではありません。include/prototypes/parametersなどは先に展開します。Componentのfieldsや型名の正しさは実行時のReflectionで検証します。
+schema describeは実際のパーサー用データ定義（DTO）のコンストラクターから項目名・型・既定値を生成し、同じ定義から出力例をJSON化します。対象はdocument/node/slot/component/camera/test/assertion/probeです。これは展開後の宣言の仕様であり、JSON Schema規格の出力ではありません。include/prototypes/parametersなどは先に展開します。Componentのfieldsや型名の正しさは実行時のReflectionで検証します。
 
 失敗した宣言のJSONパスは従来どおり返します。schemaVersionの数値指定、camerasの配列指定、camera.rotation/lookAt、children直下のkeyなどについては、その箇所の有効な記述例と部分照会への案内を返します。cameraの未指定ベクトル、同一のposition/target、非有限値もバリデーションで扱います。
 
@@ -25,11 +25,11 @@ schema describeは実際のパーサーDTOのコンストラクターから項�
 resoloop manifest scaffold --kind provider --key front-material --type '[FrooxEngine]FrooxEngine.UI_UnlitMaterial' --output content/front.node.json --json
 ```
 
-これはchildrenへ追加する1つのnode断片を出力します。Slotのkey/nameとComponentのkey/typeだけを用意し、fieldsは空です。利用側が観測済みの素材設定を記入し、`$component:front-material`で参照します。独立したプロバイダー断片をdocumentとしてapplyしたり、rootへそのままincludeしたりしないでください。
+これはchildrenへ追加するための1件のノード定義を出力します。Slotのkey/nameとComponentのkey/typeだけを用意し、fieldsは空です。利用側が観測済みの素材設定を記入し、`$component:front-material`で参照します。このプロバイダー定義を単独のドキュメントとしてapplyしたり、rootへそのままincludeしたりしないでください。
 
-validate/diffに`APPLY_COMPONENT_IDENTITY_RISK`警告を追加しました。同じSlot内の同型Componentについて、宣言に不変かつ異なるidentityFieldsの根拠がない場合、該当キー（先頭8件まで）と対処方法を返します。planのwarningsは通常出力、brief、summary、完全なreportで確認できます。この警告は適用を禁止するものではなく、実行時の参照関係で区別できる配置も対象に含む保守的な診断です。
+validate/diffに`APPLY_COMPONENT_IDENTITY_RISK`警告を追加しました。同じSlot内の同型Componentについて、宣言に不変かつ互いに異なるidentityFieldsが指定されていない場合、該当キー（先頭8件まで）と対処方法を返します。planのwarningsは通常出力、brief、summary、完全なreportで確認できます。この警告は適用を禁止するものではなく、実行時の参照関係で区別できる配置も対象に含め、安全側に倒して警告を出す診断です。
 
-新規プロバイダーは別々の名前付きSlotに置くと識別しやすくなります。既存の曖昧なチェックポイントに対して、マニフェストへidentityFieldsを追加するだけでは過去の識別値は補完されません。実際の候補と所有権を確認した明示的な回復が必要です。自動adopt、順序による推測、既存素材の移動・削除は行いません。
+新規プロバイダーは別々の名前付きSlotに置くと識別しやすくなります。既存の曖昧なチェックポイントに対して、マニフェストへidentityFieldsを追加するだけでは過去の識別値は補完されません。実際の候補と所有権を確認したうえでの明示的な復旧が必要です。自動で管理対象へ取り込んだり、並び順から推測したり、既存素材を移動・削除したりすることはありません。
 
 ## 平面Canvasを実測して撮影する
 
@@ -42,17 +42,17 @@ resoloop capture content/panel.json --frame '$slot:canvas' --view rear --output 
 
 ReflectionでCanvas.ColliderとBoxCollider.Size/Offsetを確認し、同じSlot上の参照先から矩形を読み取ります。親階層は最大64 Slotsまで読み取り、Root座標での四隅を計算します。画像の縦横比と縦画角から距離を計算し、任意の余白`--margin 1.1`を加えます。`--fov 60`、`--width`、`--height`も指定できます。正面はCanvasのローカルの-Z側、背面はその反対側です。カメラは従来どおりワールドの上方向を使うため、Canvas自体の傾きは画像にも残ります。
 
-戻り値のframingには、境界の参照元、ローカル寸法・中心、Root座標での四隅、計算したcameraを記録します。対象の位置・回転・縮尺・寸法は変更しません。撮影用の一時Slotだけを作成し、従来のfinallyによる清掃を使います。
+戻り値のframingには、境界の参照元、ローカル寸法・中心、Root座標での四隅、計算したcameraを記録します。対象の位置・回転・縮尺・寸法は変更しません。撮影用の一時Slotだけを作成し、従来のfinallyによるクリーンアップを使います。
 
-対象範囲はCanvasの平面コライダーです。はみ出す子要素、曲面、鏡映・ゼロスケール、遮蔽物、自動撮影中に動く対象は保証しません。未対応または不明な境界では、明示的なcameraを使います。実写の確認は引き続き必要です。
+対象範囲はCanvasの平面コライダーです。はみ出す子要素、曲面、鏡映・ゼロスケール、遮蔽物、自動撮影中に動く対象は保証しません。未対応または不明な境界では、明示的なcameraを使います。撮影した画像の目視確認は引き続き必要です。
 
 ## 検証と効率の扱い
 
 オフラインでは、scaffoldの展開とバリデーション、既存ファイルの保護、schemaの例の解析、局所的な修正案、識別リスクと一意な識別、strictなplan/briefへの警告伝播、そして回転・非一様スケール・オフセットを含む四隅が画角内に収まることを検証します。
 
-オプトインの実機試験では、一意なResoLoop_Test_CanvasFrame_*配下に、回転と非一様スケールを持つ親と600×400のCanvasを作成しました。正面・背面の実写を取得し、四隅と前面文字・背面カバーを目視で確認しました。対象の姿勢が維持されること、再applyで変更がゼロになること、撮影用Slotと試験用rootが清掃されることを確認しました。証跡はgit管理対象外の`artifacts/authoring-assistance/live/`に保存します。
+環境変数で有効化する実機試験では、一意なResoLoop_Test_CanvasFrame_*配下に、回転と非一様スケールを持つ親と600×400のCanvasを作成しました。正面・背面のゲーム内スクリーンショットを撮影し、四隅と前面文字・背面カバーを目視で確認しました。対象の姿勢が維持されること、再適用で変更がゼロになること、撮影用Slotと試験用rootが削除されることを確認しました。検証記録はgit管理対象外の`artifacts/authoring-assistance/live/`に保存します。
 
-最終ビルドは警告・エラーともに0でした。オフラインテスト275件と通常の統合テストハーネス17件が成功しました（通常実行ではオプトインのテスト本体は実行しません）。別途、環境変数でCanvasFramingIntegrationTestsを有効にした実機テスト1件も成功しました。CLI経由のscaffold/schema/provider/validate/diff/apply/frame capture/reapplyも成功し、再applyでは6 Slots・11 Componentsを保持したまま変更0となり、検証用rootの削除後に存在しないことも確認しました。両スキルのquick_validateとgit diff --checkも成功しました。
+最終ビルドは警告・エラーともに0でした。オフラインテスト275件と通常の統合テストハーネス17件が成功しました（通常実行では環境変数で有効化するテスト本体は実行しません）。別途、環境変数でCanvasFramingIntegrationTestsを有効にした実機テスト1件も成功しました。CLI経由のscaffold/schema/provider/validate/diff/apply/frame capture/reapplyも成功し、再適用では6 Slots・11 Componentsを保持したまま変更0となり、検証用rootの削除後に存在しないことも確認しました。両スキルのquick_validateとgit diff --checkも成功しました。
 
 前回の比較で固定したCLIと新しいCLIに同じ4つの入力を与え、オフライン診断の前後を再現しました：
 

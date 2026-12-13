@@ -53,7 +53,7 @@ SharedInertialMarkerResetのOnStart(OnlyHost=true)で、使用者を空、Runnin
 
 UserLeftもOnlyHost=trueです。Running中に退出者がOperatorと一致した場合、または使用者参照が既に空として解決されている場合に、同じ初期化を行います。観客が退出しても継続し、使用者が退出した場合は引き継がずに停止する意図です。ホスト自身の退出やホスト移譲を含む実際の退出動作は未確認です。
 
-使用者の交代は、停止してから次の人がSTARTを押す方式です。強制取得や速度を維持したままの交代は実装していません。同時にSTARTが押された場合は同期参照の競合解決に依存しており、収束前に一時的な複数書き込みが起きないことを保証するものではありません。厳密な排他取得が目的なら、ホストによる取得要求の調停などを追加します。
+使用者の交代は、停止してから次の人がSTARTを押す方式です。強制取得や速度を維持したままの交代は実装していません。同時にSTARTが押された場合は同期参照の競合解決に依存しており、同期が落ち着く前に一時的な複数書き込みが起きないことを保証するものではありません。厳密な排他取得が目的なら、ホストによる取得要求の調停などを追加します。
 
 ## 同期の範囲
 
@@ -73,7 +73,7 @@ Resonite 2026.9.18.82、ResoniteLink 0.13.1.0、Flux-SDK 1.9.0でReflection、ch
 
 2026年10月3日、ユーザーから「複数人で試しましたが、問題ありませんでした」との評価を受けました。OnWrittenでつなぐ書き方についても納得できるとの評価があり、依存する処理の基本方針として採用しました。個別の参加・退出、同時START、保存・再読み込みなど、実施手順が明示されていないケースまで検証済みとは扱いません。エージェントによる単一ユーザープローブと、人間による複数人評価は区別して記録します。
 
-OnWrittenの動作は独立した一時グラフでも検証しました。書き込み先のないWriteではOnFailが発火し、OnWrittenに接続した後続処理は実行されませんでした。一方、有効なLocalへ書き込んだ成功側では後続処理が実行されました。検証用Slotは、finally内で名前と親を再確認したうえで削除しました。証跡は `artifacts/shared-inertial-marker-study/continuation-probe/result.json` にあります。実機構造は `review-structure.json` に、更新前の配置と配線は `before-review.json` に保存しました。
+OnWrittenの動作は独立した一時グラフでも検証しました。書き込み先のないWriteではOnFailが発火し、OnWrittenに接続した後続処理は実行されませんでした。一方、有効なLocalへ書き込んだ成功側では後続処理が実行されました。検証用Slotは、finally内で名前と親を再確認したうえで削除しました。検証記録は `artifacts/shared-inertial-marker-study/continuation-probe/result.json` にあります。実機構造は `review-structure.json` に、更新前の配置と配線は `before-review.json` に保存しました。
 
 ## 現バージョンの互換性
 
@@ -93,4 +93,4 @@ resoloop flux deploy-manifest examples/flux/shared-inertial-marker.flux.json --u
 ./examples/verify-shared-inertial-marker.ps1 -Url $studyUrl -Probe -Report artifacts/shared-inertial-marker-study/new-motion.json
 ```
 
-成功証跡はGit管理外の `artifacts/shared-inertial-marker-study/motion-02.json`、`deploy-02.json`、`deploy-03.json`、`startup-reset.json`、`structure-final.json`、`convergence.json`、`comparison.jpg`、`rear.jpg` にあります。元の作例は[ローカル慣性マーカー](INERTIAL-MARKER-STUDY.ja.md)です。
+成功時の検証記録はGit管理外の `artifacts/shared-inertial-marker-study/motion-02.json`、`deploy-02.json`、`deploy-03.json`、`startup-reset.json`、`structure-final.json`、`convergence.json`、`comparison.jpg`、`rear.jpg` にあります。元の作例は[ローカル慣性マーカー](INERTIAL-MARKER-STUDY.ja.md)です。

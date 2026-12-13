@@ -11,7 +11,7 @@ resoloop は、Codex や Claude Code などの AI エージェントから Reson
 ワールドを変更せずに既存コンテンツを取り込み、オフラインで検索・解析して、他プラットフォームへの移植準備にも使えます。生成したコンテンツには、使用したツール名とバージョンが自動で記録されます。
 
 > [!NOTE]
-> 0.1.0 から Preview 表記を外した通常バージョンになりました。ResoniteLink は引き続き Beta です。
+> 0.1.0 が最初の安定版です。ResoniteLink は引き続き Beta です。
 
 ## インストール
 
@@ -86,15 +86,15 @@ Blender を立ち上げておく必要はありません。
 
 ## プラグイン
 
-プラグインは、1 つの resoloop プロジェクトにコマンド、スキル、UIX レシピ、ツールの検査を追加します。
+プラグインは、1 つの resoloop プロジェクトにコマンド、スキル、UIX レシピ、必要な外部ツールの有無や動作を確認する機能を追加します。
 
 `resoloop plugin install SOURCE` で導入し、`resoloop plugin list` で導入済みのプラグインを確認できます。プラグインのコマンドは `resoloop [--project DIR] COMMAND` で実行します。
 
-`resoloop doctor --project DIR` で、指定したプロジェクトの接続設定とプラグインのツールを確認できます。`resoloop help` に `plugin install` がない場合は、ソースからビルドしてください。
+`resoloop doctor --project DIR` で、指定したプロジェクトの接続設定と、プラグインが使う外部ツールの有無・動作を確認できます。`resoloop help` に `plugin install` がない場合は、ソースからビルドしてください。
 
-Flux 用 DLL の診断とカタログの更新方法は、[Flux managed data and catalog](README-DETAILS.ja.md#flux-managed-data-and-catalog) を参照してください。
+[Flux 用 DLL の診断とノードカタログの更新方法](README-DETAILS.ja.md#flux-managed-data-and-catalog)も参照してください。
 
-詳しくは[プラグインのガイド](https://github.com/orange3134/resoloop/blob/main/docs/PLUGINS.ja.md)と[最小の例](https://github.com/orange3134/resoloop/tree/main/examples/plugins/hello)を参照してください。
+詳しくは[プラグインのガイド](https://github.com/orange3134/resoloop/blob/main/docs/PLUGINS.ja.md)と[最小サンプル](https://github.com/orange3134/resoloop/tree/main/examples/plugins/hello)を参照してください。
 
 ## さらに詳しく
 

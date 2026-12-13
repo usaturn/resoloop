@@ -27,9 +27,9 @@ resoloop blender export artifacts/blender/prop.blend --output content/prop-v1 --
 
 新しい出力ディレクトリを指定します。既存のディレクトリを指定した場合は `BLENDER_OUTPUT_EXISTS` で停止します。`model.apply.json`、`*.mesh.json`、PNGテクスチャ、`report.json` を生成します。`.blend` は変更せず、レンダリングも行いません。失敗したバンドルは適用せず、新しい出力先でやり直してください。
 
-UV付きn-gonは一時メッシュで三角形化してから接線を計算するため、回避用のTriangulateモディファイアの追加は不要です。UV・コーナー法線・色・材質の対応を保持します。Blender 5では接線計算によりUVレイヤーの参照が無効になる場合があるため、計算前に各レイヤー名とrender-activeレイヤーを先頭にした順序を記録し、計算後に名前でレイヤーを再取得します。UV座標とチャンネル順を保持します。未修正版でUVが破損したバンドルはJSONを直接修正せず、元の `.blend` から新しい出力ディレクトリへ再エクスポートしてください。画像は `Image.copy()` を使わず、現在のピクセルバッファをPNGへ保存します。バッファが欠損している場合のみ、画像に記録されている保存先からの回復を試み、警告を出します。失われた未保存ピクセルは復元できず、エラーに画像名・パス・対処方法を表示します。
+UV付きn-gonは一時メッシュで三角形化してから接線を計算するため、回避用のTriangulateモディファイアの追加は不要です。UV・コーナー法線・色・材質の対応を保持します。Blender 5では接線計算によりUVレイヤーの参照が無効になる場合があるため、計算前に各レイヤー名とレンダリング対象（render-active）のUVレイヤーを先頭にした順序を記録し、計算後に名前でレイヤーを再取得します。UV座標とチャンネル順を保持します。未修正版でUVが破損したバンドルはJSONを直接修正せず、元の `.blend` から新しい出力ディレクトリへ再エクスポートしてください。画像は `Image.copy()` を使わず、現在のピクセルバッファをPNGへ保存します。バッファが欠損している場合のみ、画像に記録されている保存先からの回復を試み、警告を出します。失われた未保存ピクセルは復元できず、エラーに画像名・パス・対処方法を表示します。
 
-制作時は画像を保存し、必要に応じて色空間を維持したままリロード／パックしてから `.blend` を保存し、開き直して画像を確認してください。Non-Colorは法線マップやデータマップのピクセルを書き込む前に設定します。出力後にapplyへ材質や画像を追加した場合、`report.json` は自動更新されないため、最終納品レポートで資源量を再集計します。
+制作時は画像を保存し、必要に応じて色空間を維持したままリロード／パックしてから `.blend` を保存し、開き直して画像を確認してください。Non-Colorは法線マップやデータマップのピクセルを書き込む前に設定します。出力後にapplyへ材質や画像を追加した場合、`report.json` は自動更新されないため、最終納品レポートでリソース量を再集計します。
 
 | データ | 処理 |
 | --- | --- |
@@ -43,7 +43,7 @@ UV付きn-gonは一時メッシュで三角形化してから接線を計算す�
 
 `--collection NAME` で対象を限定できます。階層は平坦化し、各メッシュへワールド変換を焼き込みます。共有原点はBlender側で意図的に設定してください。シェーダーグラフの非対応入力、マッピング変換、透過などは暗黙に破棄せずエラーにします。細かな条件とVR制作方針は [resonite-blender SKILL.md](../skills/codex/resonite-blender/SKILL.md) にあります。
 
-`--preserve-hierarchy` を指定すると、ローカルメッシュ座標・原点・親子トランスフォームを保持します。非表示の親もトランスフォーム用Slotとして必要な範囲で保持し、シアーや特異なトランスフォームには明示的な静的処理を要求します。アニメーション自体はエクスポートしません。新規出力の画像／材質は `Blender_Providers` 以下の個別Slotに配置し、結線途中の再接続でも名前とパスで識別します。従来のバンドルを改訂する場合は `--legacy-root-providers` で旧配置を維持し、配置モードを変更する場合は必ずdiffで確認してください。
+`--preserve-hierarchy` を指定すると、ローカルメッシュ座標・原点・親子トランスフォームを保持します。非表示の親もトランスフォーム用Slotとして必要な範囲で保持し、せん断変形（シアー）やスケール0などの特異なトランスフォームにはBlender側で事前に変換を適用しておく必要があります。アニメーション自体はエクスポートしません。新規出力の画像／材質は `Blender_Providers` 以下の個別Slotに配置し、結線途中の再接続でも名前とパスで識別します。従来のバンドルを改訂する場合は `--legacy-root-providers` で旧配置を維持し、配置モードを変更する場合は必ずdiffで確認してください。
 
 ~~~powershell
 resoloop blender export artifacts/prop.blend --output content/prop-v2 --name Prop --parent VERIFIED_PARENT --preserve-hierarchy --pack-pbr --json
@@ -78,11 +78,11 @@ enumは上記の `--member PreferredProfile` でアセンブリ込みの型と�
 
 見た目は遠景のシルエット、中景の構造と素材差、近景の摩耗や木目の3段階で確認します。曲面のスムーズ法線と意図的なハードエッジを使い分け、三角形数と属性分割後の頂点数を両方確認してください。[海賊船テストの改善計画と検証記録](BLENDER-FEEDBACK.ja.md)も参照できます。
 
-制作方針は、要求される造形・素材の完成度を先に満たしてから負荷を調整する順序です。大型の主役モデルを小物向けの低い予算へ寄せず、近景に効く機構や継手などには十分なジオメトリを使えます。材質数や画像寸法も一律には最小化しません。エクスポート時の数値警告は上限や削減命令ではありません。不可視・重複の無駄を省き、距離・同時配置数・実測負荷に照らして見た目を保った最適化を行います。[戦車テストの評価と改善計画](TANK-FEEDBACK.ja.md)に指示変更の理由とCLI改善の優先順位をまとめています。
+制作方針は、要求される造形・素材の完成度を先に満たしてから負荷を調整する順序です。大型の主役モデルを小物向けの低いリソース上限へ無理に寄せず、近景に効く機構や継手などには十分なジオメトリを使えます。材質数や画像寸法も一律には最小化しません。エクスポート時の数値警告は上限や削減命令ではありません。不可視・重複の無駄を省き、距離・同時配置数・実測負荷に照らして見た目を保った最適化を行います。[戦車テストの評価と改善計画](TANK-FEEDBACK.ja.md)に指示変更の理由とCLI改善の優先順位をまとめています。
 
 ## 検証
 
-通常の `dotnet test ResoLoop.slnx --no-build` はBlenderやResoniteを起動しません。実機での往復テストは次のようにオプトインします。Blenderが見つからない場合はテストが失敗し、自動でインストールすることはありません。
+通常の `dotnet test ResoLoop.slnx --no-build` はBlenderやResoniteを起動しません。実機での往復テストは次のように環境変数で有効化して実行します。Blenderが見つからない場合はテストが失敗し、自動でインストールすることはありません。
 
 ResoniteなしのBlender実機回帰テストは `resoloop blender run tests/blender/test_export.py --arg=src/RLoop.ResoniteLink/blender_export.py --json` で実行します。三角形・四角形・n-gonの接線計算後のUV座標、複数UVのrender-active順、UVシーム両側のコーナー座標、元メッシュのUVが変わらないことを検査します。頂点カラー、鏡映・非一様スケール、法線と面の整合、法線PNG、非対応シェーダーでの失敗も検査します。Normal Mapについては、GLB取り込み後の単一UV名でのエクスポート、UV名を明示した場合の非対応入力の拒否、共有材質を使う各出力メッシュでのUV名の検証を確認します。Python例外とキャンセルのプロセステストは `RESOLOOP_RUN_BLENDER_TESTS=1` を指定して `dotnet test tests/RLoop.Tests --no-build --filter FullyQualifiedName~BackgroundProcessReportsPythonFailureAndCancels` で実行できます。
 
@@ -92,11 +92,11 @@ ResoniteなしのBlender実機回帰テストは `resoloop blender run tests/ble
 $env:RESOLOOP_RUN_INTEGRATION='1'
 $env:RESOLOOP_RUN_BLENDER_TESTS='1'
 $env:RESONITE_LINK_URL='ws://localhost:<current-port>'
-# 任意: 実際の見た目を640x480で確認。写真は写真フォルダにも残ります。
+# 任意: 実際の見た目を 640x480 で撮影して確認（Resonite 側の写真フォルダにも保存されます）
 $env:RESOLOOP_BLENDER_CAPTURE_FILE=Join-Path (Get-Location) 'artifacts/blender-check.jpg'
 dotnet test tests/RLoop.IntegrationTests --no-build --filter FullyQualifiedName~BlenderIntegrationTests
 ~~~
 
-専用の `ResoLoop_Test_Blender_*` Slot以下だけにインポートし、finallyブロックで同一Slotを再確認して削除します。モデル単体の評価にセッションFPSは使用せず、未完了の検証項目にも含めません。人数、他のアイテム、ワールド内で進行する編集や処理の影響を分離できないためです。三角形数・展開頂点・メッシュ／材質／描画セクション・画像寸法と概算容量・追加したライトや駆動Componentなど、そのモデルに帰属する資源量を記録します。これらは実測フレーム時間や実測ドローコール値ではありません。実機での見た目・構造・必要な動作の確認は引き続き行います。
+専用の `ResoLoop_Test_Blender_*` Slot以下だけにインポートし、finallyブロックで同一Slotを再確認して削除します。モデル単体の評価にセッションFPSは使用せず、未完了の検証項目にも含めません。人数、他のアイテム、ワールド内で進行する編集や処理の影響を分離できないためです。三角形数・展開頂点・メッシュ／材質／描画セクション・画像寸法と概算容量・追加したライトや駆動Componentなど、そのモデル自体のリソース量を記録します。これらは実測フレーム時間や実測ドローコール値ではありません。実機での見た目・構造・必要な動作の確認は引き続き行います。
 
 API根拠: [pinned ResoniteLink source](https://github.com/Yellow-Dog-Man/ResoniteLink/tree/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/Assets/Mesh)、[Blender command-line arguments](https://docs.blender.org/manual/en/latest/advanced/command_line/arguments.html)。Blenderのバージョン依存APIは実行環境のRNAと `--help` でも確認します。

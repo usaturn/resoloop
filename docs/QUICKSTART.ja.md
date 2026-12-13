@@ -6,7 +6,7 @@
 
 ## 1. resoloopをインストールする
 
-必要な環境は、Windows 10/11、.NET SDK 10、Resonite、対象ワールドで有効なResoniteLinkです。resoloopは.NETグローバルツールとしてインストールします。0.1.0はPreview表記を外した通常バージョンです。ローカルビルドからインストールする場合は、[ローカル検証手順](RELEASING.ja.md#公開前のローカル検証)を使ってください。
+必要な環境は、Windows 10/11、.NET SDK 10、Resonite、対象ワールドで有効なResoniteLinkです。resoloopは.NETグローバルツールとしてインストールします。0.1.0はPreview表記を外した正式版です。ローカルビルドからインストールする場合は、[ローカル検証手順](RELEASING.ja.md#公開前のローカル検証)を使ってください。
 
 ~~~powershell
 dotnet tool install --global ResoLoop --version 0.2.0
@@ -26,19 +26,19 @@ Set-Location MyResoniteProject
 
 ~~~text
 MyResoniteProject/
-├─ AGENTS.md              # AIエージェント向けの基本workflowと安全境界
-├─ .resoloop.json          # project単位の非機密設定
+├─ AGENTS.md              # AIエージェント向けの基本手順と安全ルール
+├─ .resoloop.json         # プロジェクト単位の非機密設定
 ├─ .resoloop/
-│  └─ .gitignore        # apply checkpoint/stateをversion controlから除外
+│  └─ .gitignore          # apply のチェックポイントや state を Git 管理から除外
 ├─ .agents/
-│  └─ skills/           # project限定のCodex workflow skills
+│  └─ skills/             # このプロジェクト専用の Codex スキル
 ├─ content/
-│  └─ main.json         # SlotとComponentの宣言
+│  └─ main.json           # Slot と Component の宣言
 └─ flux/
-   ├─ Main.pg           # ProtoGraph source
-   ├─ protograph.toml   # Flux-SDK project manifest
-   ├─ resoloop.flux.json   # dependency orderとstable parent
-   └─ .gitignore        # Flux生成物を除外
+   ├─ Main.pg             # ProtoGraph ソース
+   ├─ protograph.toml     # Flux-SDK プロジェクト設定
+   ├─ resoloop.flux.json  # デプロイ時の依存順と親 Slot の指定
+   └─ .gitignore          # Flux のビルド生成物を除外
 ~~~
 
 `resoloop init` は既存ファイルを上書きしません。同じ内容のファイルはスキップし、内容が異なるファイルがある場合は、ほかのファイルの書き込みを始める前に `INIT_FILE_EXISTS` で停止します。同梱スキルの配布ハッシュもロックファイルに記録されます。
@@ -52,13 +52,13 @@ $env:RESONITE_LINK_URL="ws://localhost:<current-port>"
 resoloop doctor
 ~~~
 
-`resonite-link-url` と `resonite-connection` が `pass` で、出力の末尾が `ready` ならSlot/Component開発を開始できます。Flux SDK、マネージドデータ、ログパスは任意機能なので、未設定でもコア開発は可能です。Flux-SDKが利用可能な場合、`resonite-managed-data` は最小限のcheck/buildプローブを実行し、明示したパスの解決成功、未設定時の自動検出成功、解決失敗を区別します。
+`resonite-link-url` と `resonite-connection` が `pass` で、出力の末尾が `ready` ならSlot/Component開発を開始できます。Flux SDK、マネージドデータ、ログパスは任意機能なので、未設定でもコア開発は可能です。Flux-SDKが利用可能な場合、`resonite-managed-data` は最小限のcheck/buildによる動作確認を実行し、明示したパスの解決成功、未設定時の自動検出成功、解決失敗を区別します。
 
 設定の優先順位は、CLIオプション、環境変数、カレントディレクトリから親方向へたどって見つかる `.resoloop.json`、ユーザー設定の順です。現在のポートのようなセッション依存の値には、環境変数または `--url` を推奨します。
 
 ## 4. 最初のコンテンツを適用する
 
-初期ファイルにはスキーマv1、所有権、安定ルートキーが含まれており、`Root` 直下にプロジェクト名を含む `ResoLoop_Test_*` Slotを作成して `FrooxEngine.Grabbable` を追加します。変更前にdiffで対象と理由を確認します。diff自身がオフラインおよびランタイムの検証を実行するため、通常は別途validateを重ねて実行しません。
+初期ファイルにはスキーマv1、管理境界（ownership）、ルートの安定キーが含まれており、`Root` 直下にプロジェクト名を含む `ResoLoop_Test_*` Slotを作成して `FrooxEngine.Grabbable` を追加します。変更前にdiffで対象と理由を確認します。diff自身がオフラインおよびランタイムの検証を実行するため、通常は別途validateを重ねて実行しません。
 
 ~~~powershell
 resoloop diff content/main.json --brief --json
@@ -72,7 +72,7 @@ resoloop inspect $slotId --members --json
 
 適用時には作業ルートに `AI_GeneratedContent` が自動で付き、`Source` に実行中のresoloopのバージョンが記録されます。`runtimeRelocatable` の子ルートや、`Grabbable`、`RawDataTool`、`AvatarRoot`、`ObjectRoot` を持つ子ルートも個別にタグ付けされます。
 
-既存の手動配置を保つSlotには `preserveWorldTransform: true`、トランスフォームの一部だけをresoloopで収束させる場合は `managedFields: ["scale"]` のように指定できます。親の変更時にワールド位置を保つ場合は `relocationTransform: "world"`、ローカル値を維持する場合は既定の `"local"` を使います。装備中に実行時の親が変わるアイテムルートには、同じSlot上にある管理対象Componentの証跡とあわせて `runtimeRelocatable: true` を指定すると、再接続後も一意に再検出でき、移動中のapplyは変更前に停止します。安定キーを変更するときは新しいキーに `migrateFrom: "old-key"` を一時的に追加すると、ワールド上のオブジェクトを作り直さずに状態を移行できます。
+既存の手動配置を保つSlotには `preserveWorldTransform: true`、トランスフォームの一部だけをresoloopの管理対象にして宣言値へ揃える場合は `managedFields: ["scale"]` のように指定できます。親の変更時にワールド位置を保つ場合は `relocationTransform: "world"`、ローカル値を維持する場合は既定の `"local"` を使います。装備中に実行時の親が変わるアイテムルートには、同じSlot上にある管理対象Componentの構成とあわせて `runtimeRelocatable: true` を指定すると、再接続後も一意に再検出でき、移動中のapplyは変更前に停止します。安定キーを変更するときは新しいキーに `migrateFrom: "old-key"` を一時的に追加すると、ワールド上のオブジェクトを作り直さずに状態を移行できます。
 
 ~~~powershell
 resoloop validate content/main.json --json
@@ -97,7 +97,7 @@ resoloop type describe FrooxEngine.Grabbable --json
 
 宣言が大きくなったらinclude、parameter、prototype、repeatで分割します。参照には `$slot:key`、`$component:key`、`$member:key.Member`、`$asset:key` を使います。完全な構文と上限は[DECLARATIVE.md](DECLARATIVE.ja.md)を参照してください。
 
-カメラとテストを宣言した場合は、apply後にCIで比較可能な成果物と構造アサーションを生成できます。
+カメラとテストを宣言した場合は、apply後にCIで比較できる成果物を生成し、宣言どおりの構造か検証できます。
 
 ~~~powershell
 resoloop scene summary content/main.json --output artifacts/scene.json --json
@@ -106,7 +106,7 @@ resoloop capture content/main.json --camera main --output artifacts/main.jpg --j
 resoloop test content/main.json --json
 ~~~
 
-`.jpg` / `.png` は専用のInteractiveCameraで撮影したゲーム内画像です。標準の読み取り先はResonite本体と同じPictures/Resoniteで、OneDriveにリダイレクトされた既存の書き出し先も自動検出します。異なる場合は `--screenshots-dir DIR` を指定します。写真の書き出し中は他のカメラで撮影せず、PNGがゲーム側でJPEGに変換される場合は `.jpg` を使ってください。SVGは従来どおりオフラインの空間投影です。インタラクションプローブはマニフェストの `safe: true` と `--probe --yes` の両方があるときだけ呼び出され、利用できない場合はstructural-onlyとして報告されます。
+`.jpg` / `.png` は専用のInteractiveCameraで撮影したゲーム内画像です。標準の読み取り先はResonite本体と同じPictures/Resoniteで、OneDriveにリダイレクトされた既存の書き出し先も自動検出します。異なる場合は `--screenshots-dir DIR` を指定します。写真の書き出し中は他のカメラで撮影せず、PNGがゲーム側でJPEGに変換される場合は `.jpg` を使ってください。SVGは従来どおりオフラインの空間投影です。インタラクションプローブはマニフェストの `safe: true` と `--probe --yes` の両方があるときだけ実行され、利用できない場合は構造確認のみとして報告されます。
 
 ## 5. ProtoFluxを使う（任意）
 
@@ -133,11 +133,11 @@ resoloop flux watch flux/resoloop.flux.json --json
 resoloop inspect $slotId --depth 2 --members --json
 ~~~
 
-`flux deploy` は指定した親の配下にある同名モジュールだけを置換します。`flux validate-manifest` はResoniteに接続せず、ソース、依存関係、ポート、バインディングを検証します。モジュールマニフェストでは複数のモジュールと依存順を宣言でき、ワールドapply状態の `$slot:key` を親にできます。CLIの `--state` はカレントディレクトリ基準、マニフェスト内の `worldState`、`source`、`deployState` はマニフェスト基準です。マニフェスト結果の `parentSlotId` はデプロイ先、`moduleSlotIdBefore` / `moduleSlotIdAfter` は再観測した実際のモジュール子要素です。watchは成功したビルドだけを再デプロイします。
+`flux deploy` は指定した親の配下にある同名モジュールだけを置換します。`flux validate-manifest` はResoniteに接続せず、ソース、依存関係、ポート、バインディングを検証します。モジュールマニフェストでは複数のモジュールと依存順を宣言でき、ワールドapply状態の `$slot:key` を親にできます。CLIの `--state` はカレントディレクトリ基準、マニフェスト内の `worldState`、`source`、`deployState` はマニフェスト基準です。マニフェスト結果の `parentSlotId` はデプロイ先、`moduleSlotIdBefore` / `moduleSlotIdAfter` はデプロイ前後に親配下を再観測して得たモジュール子 Slot の ID です。watchは成功したビルドだけを再デプロイします。
 
-同型の弾や標的を多数使う場合、各インスタンスに完全なFluxを複製しないでください。テンプレート内は不可避なDriverだけにし、状態を名前空間付きのDynamicVariableに置き、上限付きプール全体を単一のコントローラーモジュールから走査・リセット・再利用します。
+同型の弾や標的を多数使う場合、各インスタンスに完全なFluxを複製しないでください。テンプレート内は必要最小限のDriverだけにし、状態を名前空間付きのDynamicVariableに置き、上限付きのオブジェクトプール全体を1つのコントローラーモジュールから走査・リセット・再利用します。
 
-宣言から対象を取り除いた場合、まず `resoloop diff content/main.json --deletes-only --json` で所有権内の削除候補だけを確認します。通常のapplyでは削除を行いません。意図した候補だけだと確認した場合に限り、`resoloop apply content/main.json --prune --yes --json` で収束させます。不要になった親Slotは、配下の管理対象を含めて1回のSlot削除に集約されます。処理はアトミックではないため、失敗時は結果に含まれるチェックポイントのパスを保持したまま同じapplyを再実行します。
+宣言から対象を取り除いた場合、まず `resoloop diff content/main.json --deletes-only --json` で管理下にある削除候補だけを確認します。通常のapplyでは削除を行いません。意図した候補だけだと確認した場合に限り、`resoloop apply content/main.json --prune --yes --json` で不要な要素を削除して宣言どおりの状態に揃えます。不要になった親Slotは、配下の管理対象を含めて1回のSlot削除に集約されます。処理の途中で失敗しても自動で元には戻らないため、失敗時は結果に含まれるチェックポイントのファイルを残したまま同じapplyを再実行します。
 
 ## 6. AIエージェントと反復する
 
@@ -156,7 +156,7 @@ Codexはカレントディレクトリからリポジトリルートまでの `.
 
 1. `doctor` と範囲を制限した `hierarchy` / `find` で現在の状態を観測します。
 2. `type search` / `type describe` でランタイムAPIを確認します。
-3. チェックイン済みのJSONまたは `.pg` ソースを編集します。
+3. Gitで管理しているJSONまたは `.pg` ソースを編集します。
 4. JSONは `diff --brief` で検証と変更対象の確認を行います。単独の `validate` はオフライン作業に、`validate --strict` はランタイムの型に関する問題の切り分けに使います。
 5. applyまたはFlux deployを実行します。
 6. `inspect --members` で結果を再観測し、差分があれば修正します。

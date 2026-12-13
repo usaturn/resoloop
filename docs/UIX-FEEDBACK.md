@@ -49,18 +49,18 @@ The following is the design of what to include. Rather than fixing values or str
 Example of the intended hierarchy:
 
 ```text
-保存・配布する ItemRoot
+ItemRoot（保存・配布するルート）
 ├─ Assets
-│  ├─ Fonts / 名前付きのFont・FontChain
-│  ├─ Rounded sprites / Texture・SpriteProvider
-│  ├─ Icons / Texture・SpriteProvider
-│  └─ Materials / 共有描画設定
+│  ├─ Fonts（名前付きの Font・FontChain）
+│  ├─ Rounded sprites（Texture・SpriteProvider）
+│  ├─ Icons（Texture・SpriteProvider）
+│  └─ Materials（共有マテリアル設定）
 └─ UI
    └─ Canvas
       ├─ Header
       ├─ Viewport（Image・Mask）
       │  └─ Content（VerticalLayout・ContentSizeFitter・ScrollRect）
-      │     └─ 部品群
+      │     └─ UI 部品群
       └─ Footer
 ```
 
