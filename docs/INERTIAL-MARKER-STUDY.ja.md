@@ -2,7 +2,7 @@
 
 # 継続更新する慣性マーカーの設計と評価
 
-2026年10月3日、5つの候補のうち4番目の初稿を `orange World` の `Root/ResoLoop_Example_InertialMarker` に配置しました。位置は `[8, 1.5, 2]` です。継続更新の必要性を単体で読み取れるよう、当初のPooledProjectiles候補から生成・破棄を取り除き、加速度・減衰・端での反射を備えた1個のマーカーに絞りました。人間によるグラフと操作感の評価はこれからです。
+2026年10月3日、5つの候補のうち4番目の試作を `orange World` の `Root/ResoLoop_Example_InertialMarker` に配置しました。位置は `[8, 1.5, 2]` です。継続更新の必要性を単体で読み取れるよう、当初のPooledProjectiles候補から生成・破棄を取り除き、加速度・減衰・端での反射を備えた1個のマーカーに絞りました。人間によるグラフと操作感の評価はこれからです。
 
 ## 操作と状態
 
@@ -26,10 +26,10 @@ Position出力はValueMultiDriver<float3>のValueを経由してmarker.Position�
 
 InertialMarkerは67ノードです。LocalUpdateは1個で、Running中だけ運動を計算します。停止への遷移時にStoreをクリアし、その後は条件判定だけを行います。ローカルの更新順を表すSequenceは5個あり、速度の計算、位置の計算、反射、状態の確定を順に実行します。
 
-- dtを0〜0.05秒に制限します。長い停止時間は追いつかずに切り捨てます。
+- dtを0〜0.05秒に制限します。長時間止まっていた場合も、その経過分をまとめて進めずに切り捨てます。
 - `v = clamp((v + a * dt) * (1 - 0.6 * dt), -1.5, 1.5)`、`x = x + v * dt`。
 - xが±0.7を超えると端に戻し、速度を反転して0.65倍にします。
-- 境界に向かって加速し続けると小さな反射を繰り返す簡易モデルです。静止摩擦や接触解法は持たず、厳密な物理演算ではありません。
+- 境界に向かって加速し続けると小さな反射を繰り返します。静止摩擦や接触の解決処理は持たない簡易モデルであり、厳密な物理演算ではありません。
 - 1個の固定マーカーのみを使い、更新中にSlotの生成・破棄は行いません。モジュールを無効にすると停止し、再有効化すると同じローカル状態から続く設計です。停止ボタンは明示的なリセットです。
 
 別のInertialMarkerResetは9ノードです。OnStart(OnlyHost=true)で共有状態をRunning=false、Acceleration=0に初期化します。初回配置やホスト側でのこの初期化グラフの置き換えもリセット境界になります。ゲストの途中参加では共有操作をリセットしない設計です。前作で初期化を別Fluxに分けた構成がユーザーから評価されたため、今回も通常処理と分けています。
@@ -62,4 +62,4 @@ resoloop test examples/inertial-marker.json --state .resoloop/state/inertial-mar
 ./examples/verify-inertial-marker.ps1 -Url $studyUrl -Probe -Report artifacts/inertial-marker-study/new-motion.json
 ```
 
-証跡はGit管理外の `artifacts/inertial-marker-study/` にあり、成功した時間経過プローブは `motion-02.json` です。次の候補は、条件付き書き込みの成否にかかわらず試行回数を増やす「順序が必要な対照例」です。
+検証記録はGit管理外の `artifacts/inertial-marker-study/` にあり、成功した時間経過プローブは `motion-02.json` です。次の候補は、条件付き書き込みの成否にかかわらず試行回数を増やす「処理順序が必要な対照例」です。

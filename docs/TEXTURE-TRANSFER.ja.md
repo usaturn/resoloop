@@ -31,7 +31,7 @@ resoloop apply content/prop-v1/model.apply.json --state .resoloop/state/prop.jso
 - オーディオは`data`でもファイルパスで取り込みます。新規に取り込むオーディオがあると、plan/diffが警告`ASSET_AUDIO_FILE_TRANSFER`を出します（別ホストのResoniteでは失敗する可能性があります）。
 - 取り込み済みかどうかは、従来どおりCLI側で計算した画像ファイルのSHA-256（stateの`sourceHash`）で判定します。`file`と`data`を切り替えても、変更のない画像は取り込み直しません。
 
-## `file`の失敗の案内
+## `file` 失敗時の案内
 
 `file`でのテクスチャ取り込みが`REQUEST_TIMEOUT`、またはパスが見つからないことによる`ASSET_IMPORT_FAILED`（Resoniteのエラーに`DirectoryNotFoundException`または`FileNotFoundException`が含まれる場合）で失敗すると、`suggestions`の先頭に`--texture-transfer data`の案内が入り、`context`にアセットキー（`asset`）とCLI側のパス（`source`）が含まれます。エラーコードと終了コードは変わりません。同じapplyを繰り返さず、構成を確認してください。
 
@@ -61,7 +61,7 @@ Resonite 2026.9.18.82 / ResoniteLink 0.13.1（Windows 11）に、WSL2上のDev C
 
 どちらも既定の要求タイムアウト（30秒）に収まり、WebSocketの送信で失敗しませんでした。`data`は画素を1枚ずつデコードして送るため、CLIが一度に保持するのは1枚分の画素だけです。所要時間は画素量の増加以上に伸びるため（4倍で約4.6倍）、8192²の画像や別PCへの遅い回線では30秒を超えることがあります。`data`での取り込みが`REQUEST_TIMEOUT`になると、`context`にアセットキー（`asset`）とパス（`source`）が入り、`suggestions`の先頭に`--timeout`（`RESOLOOP_TIMEOUT_SECONDS`）を延ばす案内が画素サイズとともに含まれます。
 
-## 実機での受け入れ（2026-10-26）
+## 実機での受け入れ確認（2026-10-26）
 
 WSL2上のDev Container内のCLIから、WindowsのResonite（同じバージョン）の新しいワールドへ、Blenderから書き出した実際のバンドル（メッシュ10、テクスチャ14）をapplyしました。
 

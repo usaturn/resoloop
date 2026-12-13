@@ -60,14 +60,14 @@ Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0 / Flux-SDK 1.9.0でReflection、ch
 
 - 実機グラフはSequenceが1個、Callsが2本です。最初が条件分岐、次が回数のValueIncrementです。記録とリセットの内部はOnWrittenで接続されており、更新ノードは0です。
 - ValueIncrementへの変更後も同じ6ケースが成功しました。float版とint版の2ノードについて、それぞれのVariableとOnWritten/OnFailの接続を確認しました。配置済みパネルの設定と累計値は保持され、ユーザーが移動したモジュールSlotの位置も再配置後に復元されました。
-- 隔離したResoLoop_Test_OrderedAttempt_* Slotで、本番ソースの処理本体をそのまま使い、ボタンの入口だけをホスト限定のOnStartに置き換えて6ケースを検証しました。成功→スキップ→失敗→成功→失敗の後、回数5・値2になりました。リセット後は回数0・値0・READYです。全ケースが成功しました。
+- 専用のResoLoop_Test_OrderedAttempt_* Slotで、本番ソースの処理本体をそのまま使い、ボタンの入口だけをホスト限定のOnStartに置き換えて6ケースを検証しました。成功→スキップ→失敗→成功→失敗の後、回数5・値2になりました。リセット後は回数0・値0・READYです。全ケースが成功しました。
 - 書き込み先が未接続で失敗した場合でも値は変わらず、OnFailの結果が記録されました。Sequenceの後半が先に実行されると今回のLocalの結果を記録できないため、結果表示も検証しました。
 - ソースハッシュが同じ場合、deploy-manifestは再配置を省略します。テストではケース名のコメントを変え、各ケースでOnStartが新規インスタンス上で実行されるようにしました。
 - 前面の文字、選択色、数値表示、背面カバーを実機撮影で確認しました。試験・撮影用Slotは名前と親を確認したうえで削除済みです。宣言の差分は0、警告は0です。
 
 2026年10月3日、ユーザーはこの作例を「これは問題ない」と評価しました。改善候補として、+1は加算結果をWriteするよりもValueIncrementを使えるとの指摘を受けました。成功経路の共有値と記録経路の試行回数をValueIncrementに変更しました。意図的な失敗を起こす未接続Writeは対照例として残しています。複数人での同時操作や保存・再読み込みなど、個別の実施条件が明示されていない項目まで確認済みとは扱いません。
 
-初稿はSUCCESS・READY・回数0・値0で配置しました。更新時には操作設定と累計値を保持します。評価時はRESET COUNTSの後、SUCCESS→TRY、SKIP→TRY、FAIL→TRYの順に操作すると、回数3・値1・WRITE FAILEDになることを確認できます。
+最初の実装はSUCCESS・READY・回数0・値0で配置しました。更新時には操作設定と累計値を保持します。評価時はRESET COUNTSの後、SUCCESS→TRY、SKIP→TRY、FAIL→TRYの順に操作すると、回数3・値1・WRITE FAILEDになることを確認できます。
 
 ## SDK上の注意
 
@@ -75,7 +75,7 @@ ValueIncrementもVariableのコンテキストに合わせる必要がありま�
 
 `ValueWrite<float>(Variable=Target, ...)`はコンパイルできましたが、mutable入力のValueSourceが要求されるExecutionContextのIVariableに適合せず、実機への参照接続で失敗しました。`switch (Target <- Target + 1.0)`と書くことでSDKがFrooxEngineContext版のWriteを選択し、配置と動作確認に成功しました。意図的な未接続Writeだけは`ValueWrite<float>`を使います。失敗した配置の内容を確認してから、同じ管理対象モジュールを再配置しました。
 
-## 再現と証跡
+## 再現と検証記録
 
 ```powershell
 resoloop diff examples/ordered-attempt.json --state .resoloop/state/ordered-attempt.json --brief --url $studyUrl --json
@@ -85,8 +85,8 @@ resoloop flux deploy-manifest examples/flux/ordered-attempt.flux.json --url $stu
 ./examples/verify-ordered-attempt.ps1 -Url $studyUrl -Probe -Report artifacts/ordered-attempt-study/new-verification.json
 ```
 
-検証は隔離したコピーを使い、配置済みパネルの状態を変更しません。保存先には新しいレポート名を選んでください。Git管理外の証跡は`artifacts/ordered-attempt-study/verification-03.json`、`structure.json`、`deploy-02.json`、`convergence-02.json`、`front.jpg`、`rear.jpg`です。
+検証は独立したコピーを使い、配置済みパネルの状態を変更しません。保存先には新しいレポート名を選んでください。Git管理外の検証記録は`artifacts/ordered-attempt-study/verification-03.json`、`structure.json`、`deploy-02.json`、`convergence-02.json`、`front.jpg`、`rear.jpg`です。
 
-ValueIncrement版の証跡は同じディレクトリの`increment-verification.json`、`increment-structure.json`、`increment-deploy.json`、`before-increment-values.json`、`after-increment-values.json`です。元の展開済みグラフは`before-increment.json`に記録しました。
+ValueIncrement版の検証記録は同じディレクトリの`increment-verification.json`、`increment-structure.json`、`increment-deploy.json`、`before-increment-values.json`、`after-increment-values.json`です。元の展開済みグラフは`before-increment.json`に記録しました。
 
 ソースは[OrderedAttempt.pg](../examples/flux/OrderedAttempt.pg)、[周辺宣言](../examples/ordered-attempt.json)、[Fluxマニフェスト](../examples/flux/ordered-attempt.flux.json)、[検証スクリプト](../examples/verify-ordered-attempt.ps1)です。

@@ -32,7 +32,7 @@ resoloop status --url auto --session 'S-...' --discovery-seconds 20 --json
 
 探索で得られる`sessionId`は、通知に含まれるワールドセッションIDです。`status`の`connectionId`はWebSocket接続ごとの診断情報です。ワールドを再読み込みしたら再探索し、以前のSlotやComponentの生のIDを手動で流用しないでください。
 
-生成コンテンツのapplyでは、接続先URLに一意に対応するワールドセッションIDを取得できた場合、チェックポイントの`worldSessionId`に保存します。前回と現在の両方のIDが一致すれば、CLIを起動し直しても、現在のSlotやComponentに対して保存済みのIDを照合します。旧チェックポイントでIDが欠落している場合、UDPを利用できない場合、または接続先に対応する通知が一意に見つからない場合は、保存済みのパスや管理Componentの証拠を使って照合します。[宣言適用とチェックポイント](DECLARATIVE.ja.md)を参照してください。
+生成コンテンツのapplyでは、接続先URLに一意に対応するワールドセッションIDを取得できた場合、チェックポイントの`worldSessionId`に保存します。前回と現在の両方のIDが一致すれば、CLIを起動し直しても、現在のSlotやComponentに対して保存済みのIDを照合します。旧チェックポイントでIDが欠落している場合、UDPを利用できない場合、または接続先に対応する通知が一意に見つからない場合は、保存済みのパスや管理Componentの構成を使って照合します。[宣言適用とチェックポイント](DECLARATIVE.ja.md)を参照してください。
 
 実装根拠:
 
@@ -40,6 +40,6 @@ resoloop status --url auto --session 'S-...' --discovery-seconds 20 --json
 - [公式通知モデル](https://github.com/Yellow-Dog-Man/ResoniteLink/blob/067afad3d1977b3806cbad077f4e8a534f56f451/ResoniteLink/Models/ResoniteLinkSession.cs)
 - ユーザー指定のUnitySDK `Assets/ResoniteSDK/Editor/Managers/ResoniteLinkWindow.cs`のAutoDiscoveryとConnectPressed。参照のみで、SDKは変更していません。
 
-ライブ回帰テストは`RESOLOOP_RUN_INTEGRATION=1`を指定するオプトイン形式です。複数セッションがある場合は`RESOLOOP_DISCOVERY_SESSION`でIDまたは名前を明示して`SessionDiscoveryIntegrationTests`を実行します。通知の受信とセッション情報の取得だけを行い、ワールドは変更しません。
+実機を使う回帰テストは、`RESOLOOP_RUN_INTEGRATION=1` を明示的に指定したときだけ実行されます。複数セッションがある場合は`RESOLOOP_DISCOVERY_SESSION`でIDまたは名前を明示して`SessionDiscoveryIntegrationTests`を実行します。通知の受信とセッション情報の取得だけを行い、ワールドは変更しません。
 
 2026-09-19の実機確認: Resonite 2026.9.18.82 / ResoniteLink 0.13.1.0の「orange World」を発見し、手動でのポート指定なしで`ws://localhost:64696/`への接続に成功しました。コマンドの実行期限切れにより探索が中断された後も、新しい探索と接続に成功しました。
